@@ -31,6 +31,15 @@
         },
         "BuyUpgrade": {
           "$className": "RemoteFunction"
+        },
+        "SetAuto": {
+          "$className": "RemoteEvent"
+        },
+        "Rebirth": {
+          "$className": "RemoteFunction"
+        },
+        "BuyCrown": {
+          "$className": "RemoteFunction"
         }
       }
     },

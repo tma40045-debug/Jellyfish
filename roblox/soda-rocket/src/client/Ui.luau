@@ -95,6 +95,16 @@ export type Refs = {
 	shopRows: { [string]: { info: TextLabel, buy: TextButton } },
 	shopPanel: Frame,
 	shopToggle: TextButton,
+	rebirthToggle: TextButton,
+	storeToggle: TextButton,
+	rebirthPanel: Frame,
+	rebirthInfo: TextLabel,
+	rebirthButton: TextButton,
+	crownRows: { [string]: { info: TextLabel, buy: TextButton } },
+	storePanel: ScrollingFrame,
+	storeRows: { [string]: { buy: TextButton, kind: string } },
+	autoButton: TextButton,
+	status: TextLabel,
 	bubbleLayer: Frame,
 	resultCard: Frame,
 	toastHolder: Frame,
@@ -195,7 +205,10 @@ function Ui.build(): Refs
 	listLayout.Parent = fridgeList
 
 	-- 左：強化ショップ（開閉できる）
-	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(120, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
+	-- 左上のタブ：強化 / 転生 / ショップ（Robux）。押すとそのパネルだけが開く
+	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
+	local rebirthToggle = button({ Name = "RebirthToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 111, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "転生", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = gui })
+	local storeToggle = button({ Name = "StoreToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 214, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "ショップ", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = gui })
 	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Parent = gui })
 	local shopLayout = Instance.new("UIListLayout")
 	shopLayout.Padding = UDim.new(0, 6)
@@ -224,6 +237,75 @@ function Ui.build(): Refs
 		shopRows[kind] = { info = info, buy = buy }
 	end
 
+	-- 転生パネル（転生ボタンと王冠ショップ）
+	local rebirthPanel = panel({ Name = "Rebirth", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
+	local rebirthInfo = label({ Name = "Info", Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 92), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 16, TextWrapped = true, Parent = rebirthPanel })
+	local rebirthButton = button({ Name = "RebirthButton", Position = UDim2.fromOffset(10, 104), Size = UDim2.new(1, -20, 0, 50), Text = "転生する", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = rebirthPanel })
+	label({ Name = "CrownTitle", Position = UDim2.fromOffset(10, 162), Size = UDim2.new(1, -20, 0, 26), Text = "王冠ショップ（ずっと残る）", Parent = rebirthPanel })
+	local crownRows = {}
+	for i, upgrade in Config.CrownUpgrades do
+		local row = Instance.new("Frame")
+		row.Name = upgrade.id
+		row.Position = UDim2.fromOffset(10, 192 + (i - 1) * 60)
+		row.Size = UDim2.new(1, -20, 0, 54)
+		row.BackgroundColor3 = Color3.fromRGB(245, 235, 255)
+		row.Parent = rebirthPanel
+		round(row, 10)
+		local info = label({ Name = "Info", Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(160, 42), Text = upgrade.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		local buy = button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 40), Text = "", BackgroundColor3 = Color3.fromRGB(255, 190, 60), Parent = row })
+		crownRows[upgrade.id] = { info = info, buy = buy }
+	end
+
+	-- Robux ショップ（ゲームパスと開発者製品）
+	local storePanel = Instance.new("ScrollingFrame")
+	storePanel.Name = "Store"
+	storePanel.AnchorPoint = Vector2.new(0, 0.5)
+	storePanel.Position = UDim2.new(0, 8, 0.5, 30)
+	storePanel.Size = UDim2.fromOffset(300, 380)
+	storePanel.BackgroundColor3 = PANEL
+	storePanel.BackgroundTransparency = 0.1
+	storePanel.BorderSizePixel = 0
+	storePanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	storePanel.CanvasSize = UDim2.new()
+	storePanel.ScrollBarThickness = 6
+	storePanel.Visible = false
+	storePanel.Parent = gui
+	round(storePanel, 14)
+	local storeLayout = Instance.new("UIListLayout")
+	storeLayout.Padding = UDim.new(0, 6)
+	storeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	storeLayout.Parent = storePanel
+	local storePadding = Instance.new("UIPadding")
+	storePadding.PaddingTop = UDim.new(0, 8)
+	storePadding.PaddingBottom = UDim.new(0, 8)
+	storePadding.PaddingLeft = UDim.new(0, 8)
+	storePadding.PaddingRight = UDim.new(0, 14)
+	storePadding.Parent = storePanel
+	local storeRows = {}
+	local storeOrder = 0
+	for _, group in { { kind = "pass", list = Config.GamePasses }, { kind = "product", list = Config.Products } } do
+		for _, offer in group.list do
+			storeOrder += 1
+			local row = Instance.new("Frame")
+			row.Name = offer.key
+			row.LayoutOrder = storeOrder
+			row.Size = UDim2.new(1, 0, 0, 70)
+			row.BackgroundColor3 = if group.kind == "pass" then Color3.fromRGB(255, 245, 215) else Color3.fromRGB(230, 250, 235)
+			row.Parent = storePanel
+			round(row, 10)
+			label({ Name = "Title", Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(170, 24), Text = offer.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+			label({ Name = "Desc", Position = UDim2.fromOffset(8, 30), Size = UDim2.fromOffset(170, 36), Text = offer.desc, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(90, 110, 140), Parent = row })
+			local buy = button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(86, 44), Text = "R$ " .. offer.price, BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = row })
+			storeRows[offer.key] = { buy = buy, kind = group.kind }
+		end
+	end
+
+	-- オートシェイクの切り替え（パスを持っている人だけに見える）
+	local autoButton = button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -126, 1, -24), Size = UDim2.fromOffset(110, 50), Text = "オート OFF", BackgroundColor3 = Color3.fromRGB(150, 150, 150), Visible = false, Parent = gui })
+
+	-- ブーストや暴発ガードの残り（あるときだけ文字が出る）
+	local status = label({ Name = "Status", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -120), Size = UDim2.fromOffset(460, 24), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = gui })
+
 	-- 追いシュワの泡を出す層（画面全体）
 	local bubbleLayer = Instance.new("Frame")
 	bubbleLayer.Name = "Bubbles"
@@ -240,7 +322,7 @@ function Ui.build(): Refs
 	toastHolder.Name = "Toasts"
 	toastHolder.BackgroundTransparency = 1
 	toastHolder.AnchorPoint = Vector2.new(0.5, 1)
-	toastHolder.Position = UDim2.new(0.5, 0, 1, -130)
+	toastHolder.Position = UDim2.new(0.5, 0, 1, -150)
 	toastHolder.Size = UDim2.fromOffset(520, 200)
 	toastHolder.ZIndex = 7
 	toastHolder.Parent = gui
@@ -269,6 +351,16 @@ function Ui.build(): Refs
 		shopRows = shopRows,
 		shopPanel = shopPanel,
 		shopToggle = shopToggle,
+		rebirthToggle = rebirthToggle,
+		storeToggle = storeToggle,
+		rebirthPanel = rebirthPanel,
+		rebirthInfo = rebirthInfo,
+		rebirthButton = rebirthButton,
+		crownRows = crownRows,
+		storePanel = storePanel,
+		storeRows = storeRows,
+		autoButton = autoButton,
+		status = status,
 		bubbleLayer = bubbleLayer,
 		resultCard = resultCard,
 		toastHolder = toastHolder,

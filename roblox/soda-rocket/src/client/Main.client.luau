@@ -3,15 +3,18 @@
 -- 勝ち負けに関わる計算はしない。サーバーから届いた結果を見せるだけにする。
 
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Rules = require(ReplicatedStorage.Shared.Rules)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Remotes = ReplicatedStorage.Remotes
 
@@ -24,6 +27,7 @@ local holding = false
 local startedAt = 0
 local flying = false
 local cameraConnection: RBXScriptConnection? = nil
+local autoStartedAt: number? = nil
 
 -- 空の色を戻すための元の値
 local baseClockTime = Lighting.ClockTime
@@ -108,7 +112,7 @@ local function renderFridge(list: { { name: string, rarity: number, cps: number 
 		Ui.label({ Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -12, 0, 20), Text = pet.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
 		Ui.label({ Position = UDim2.fromOffset(6, 22), Size = UDim2.new(1, -12, 0, 16), Text = rarity.name .. "  +" .. Format.number(pet.cps) .. "/秒", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(70, 80, 100), Parent = row })
 	end
-	local slots = player:GetAttribute("Slots") :: number? or Config.StartSlots
+	local slots = player:GetAttribute("TotalSlots") :: number? or Config.StartSlots
 	refs.fridgeTitle.Text = string.format("冷蔵庫 %d/%d", #list, slots)
 end
 
@@ -117,6 +121,127 @@ end
 ]]
 local function refreshFizz()
 	refs.fizzBanner.Visible = workspace:GetAttribute("FizzTime") == true
+end
+
+--[[
+	属性から数字を読む（無ければ fallback）。
+	@param name 属性の名前
+	@param fallback 無いときの値
+	@return 数字
+]]
+local function attr(name: string, fallback: number): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" then value else fallback
+end
+
+--[[
+	転生パネル（条件・必要コイン・王冠ショップ）を更新する。
+]]
+local function refreshRebirth()
+	local rebirths = attr("Rebirths", 0)
+	local crowns = attr("Crowns", 0)
+	local cost = Config.rebirthCost(rebirths)
+	local need = Config.Layers[Config.RebirthLayer]
+	local reached = attr("RunBest", 0) >= need.height
+	local enough = attr("Coins", 0) >= cost
+	local bonus = math.floor(Config.RebirthCoinBonus * rebirths * 100)
+	refs.rebirthInfo.Text = string.format(
+		"転生 %d回（コイン +%d%%）  王冠 %d個\n条件：%s に届く %s\n必要：%s コイン %s\nコインと腕トレ・ボトル・フレーバーは最初に戻る。アワっこと冷蔵庫の枠は残る。",
+		rebirths,
+		bonus,
+		crowns,
+		need.name,
+		if reached then "✓" else "✗",
+		Format.number(cost),
+		if enough then "✓" else "✗"
+	)
+	refs.rebirthButton.BackgroundColor3 = if reached and enough then Color3.fromRGB(170, 110, 230) else Color3.fromRGB(170, 170, 170)
+
+	for _, upgrade in Config.CrownUpgrades do
+		local row = refs.crownRows[upgrade.id]
+		local level = attr("Crown_" .. upgrade.id, 0)
+		row.info.Text = string.format("%s +%d%%  (Lv %d)", upgrade.name, math.floor(level * upgrade.per * 100 + 0.5), level)
+		if level >= upgrade.max then
+			row.buy.Text = "最大"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		else
+			local price = Config.crownCost(level)
+			row.buy.Text = "王冠 " .. price
+			row.buy.BackgroundColor3 = if crowns >= price then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(190, 120, 120)
+		end
+	end
+end
+
+--[[
+	Robux ショップの各ボタンを更新する（持っているパス・購入済みのスターターパック・準備中の商品）。
+]]
+local function refreshStore()
+	for key, row in refs.storeRows do
+		local list = if row.kind == "pass" then Config.GamePasses else Config.Products
+		local offer = Config.findOffer(list, key)
+		if not offer then
+			continue
+		end
+		if row.kind == "pass" and player:GetAttribute("Pass_" .. key) == true then
+			row.buy.Text = "持ってる"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		elseif key == "starter" and player:GetAttribute("StarterBought") == true then
+			row.buy.Text = "購入済み"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		elseif offer.id == 0 then
+			row.buy.Text = "準備中"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		else
+			row.buy.Text = "R$ " .. offer.price
+			row.buy.BackgroundColor3 = Color3.fromRGB(80, 190, 110)
+		end
+	end
+	refs.autoButton.Visible = player:GetAttribute("Pass_autoShake") == true
+	local auto = player:GetAttribute("AutoShake") == true
+	refs.autoButton.Text = if auto then "オート ON" else "オート OFF"
+	refs.autoButton.BackgroundColor3 = if auto then Color3.fromRGB(80, 190, 110) else Color3.fromRGB(150, 150, 150)
+end
+
+--[[
+	秒を「12:34」の形にする。
+	@param seconds 秒
+	@return 文字
+]]
+local function mmss(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+--[[
+	ブーストと暴発ガードの残りを、ゲージの上に表示する。
+]]
+local function refreshStatus()
+	local now = os.time()
+	local parts = {}
+	local luck5 = attr("Luck5Until", 0) - now
+	local luck2 = attr("Luck2Until", 0) - now
+	if luck5 > 0 then
+		table.insert(parts, "運×5 " .. mmss(luck5))
+	elseif luck2 > 0 then
+		table.insert(parts, "運×2 " .. mmss(luck2))
+	end
+	local guards = attr("BustGuards", 0)
+	if guards > 0 then
+		table.insert(parts, "暴発ガード あと" .. guards .. "回")
+	end
+	refs.status.Text = table.concat(parts, "   ")
+end
+
+--[[
+	左のパネルを1つだけ開く。同じタブをもう一度押すと閉じる。
+	@param target 開くパネル
+]]
+local function openPanel(target: GuiObject)
+	local wasOpen = target.Visible
+	refs.shopPanel.Visible = false
+	refs.rebirthPanel.Visible = false
+	refs.storePanel.Visible = false
+	target.Visible = not wasOpen
 end
 
 ---------------------------------------------------------------------------
@@ -227,9 +352,12 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 	refs.shakeButton.AutoButtonColor = false
 	refs.altitude.Visible = true
 	refs.areaBanner.Visible = false
+	Sounds.play("launch")
 	if info.busted then
+		Sounds.play("bust")
 		Ui.toast(refs, "ブシャッ！ 暴発！（高さ30%）", Color3.fromRGB(255, 120, 80))
 	elseif info.perfect then
+		Sounds.play("perfect")
 		Ui.toast(refs, "シュワ最高！ 高さ×1.3", Color3.fromRGB(255, 190, 40))
 	end
 	followBottle(info.bottle)
@@ -237,6 +365,7 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 	local boosts = 0
 	local function onTap()
 		boosts += 1
+		Sounds.play("boost")
 		Remotes.Boost:FireServer()
 	end
 	-- 泡は飛行時間の中に均等に出す
@@ -255,6 +384,7 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 		if area > currentArea then
 			currentArea = area
 			applyArea(area)
+			Sounds.play("area")
 			refs.areaBanner.Text = Config.Layers[area].name .. " に到達！"
 			refs.areaBanner.Visible = true
 		end
@@ -276,11 +406,26 @@ local function showResult(result: { [string]: any })
 			child:Destroy()
 		end
 	end
-	local rarity = Config.Rarities[result.rarity :: number]
-	card.BackgroundColor3 = rarity.color
+	-- 一番レアな子の色をカードの色にする（ダブル発射なら2匹）
+	local pets = result.pets :: { { name: string, rarity: number, mutation: number, cps: number } }
+	local best = pets[1]
+	for _, pet in pets do
+		if pet.rarity > best.rarity then
+			best = pet
+		end
+	end
+	card.BackgroundColor3 = Config.Rarities[best.rarity].color
 	Ui.label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 30), Text = Format.height(result.height) .. "  " .. Config.Layers[result.layer :: number].name, ZIndex = 7, Parent = card })
-	Ui.label({ Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -24, 0, 56), Text = result.petName, ZIndex = 7, Parent = card })
-	Ui.label({ Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 28), Text = rarity.name .. "  +" .. Format.number(result.cps) .. "/秒", ZIndex = 7, Parent = card })
+	local nameHeight = if #pets > 1 then 30 else 56
+	for i, pet in pets do
+		local rarity = Config.Rarities[pet.rarity]
+		local y = 46 + (i - 1) * (nameHeight + 26)
+		Ui.label({ Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, nameHeight), Text = pet.name, ZIndex = 7, Parent = card })
+		Ui.label({ Position = UDim2.fromOffset(12, y + nameHeight), Size = UDim2.new(1, -24, 0, 22), Text = rarity.name .. "  +" .. Format.number(pet.cps) .. "/秒", ZIndex = 7, Parent = card })
+	end
+	if best.rarity >= 4 then
+		Sounds.play("rare")
+	end
 	local notes = {}
 	if result.record then
 		table.insert(notes, "最高記録！")
@@ -292,10 +437,15 @@ local function showResult(result: { [string]: any })
 		table.insert(notes, "カンパイ×" .. (result.kanpai + 1) .. "人")
 	end
 	if result.sold > 0 then
-		table.insert(notes, "いっぱいなので1匹売却 +" .. Format.number(result.sold))
+		table.insert(notes, "いっぱいなので売却 +" .. Format.number(result.sold))
 	end
-	Ui.label({ Position = UDim2.fromOffset(12, 144), Size = UDim2.new(1, -24, 0, 26), Text = table.concat(notes, "  "), TextColor3 = Color3.fromRGB(70, 60, 30), ZIndex = 7, Parent = card })
+	if result.canRebirth then
+		table.insert(notes, "転生できるよ！")
+	end
+	Ui.label({ Position = UDim2.fromOffset(12, 172), Size = UDim2.new(1, -24, 0, 26), Text = table.concat(notes, "  "), TextColor3 = Color3.fromRGB(70, 60, 30), ZIndex = 7, Parent = card })
+	card.Size = UDim2.fromOffset(380, 210)
 	card.Visible = true
+	Sounds.play("land")
 	Ui.pop(card)
 	task.delay(2.6, function()
 		card.Visible = false
@@ -313,6 +463,7 @@ refs.shakeButton.MouseButton1Down:Connect(function()
 	holding = true
 	startedAt = os.clock()
 	refs.shakeButton.Text = "ガマン…！"
+	Sounds.play("shake")
 	Remotes.ShakeStart:FireServer()
 end)
 
@@ -327,6 +478,13 @@ end)
 
 RunService.RenderStepped:Connect(function()
 	local p = if holding then math.min((os.clock() - startedAt) / Config.FillTime, 1) else 0
+	if not holding and player:GetAttribute("AutoShaking") == true then
+		-- オートシェイク中は、サーバーが振っている様子をゲージで見せる
+		autoStartedAt = autoStartedAt or os.clock()
+		p = math.min((os.clock() - (autoStartedAt :: number)) / Config.FillTime, 1)
+	else
+		autoStartedAt = nil
+	end
 	refs.meterFill.Size = UDim2.fromScale(1, p)
 	-- 危ないゾーンに入ったら、ボトルが震えているようにボタンを揺らす
 	if holding and p > Config.DangerStart then
@@ -342,14 +500,81 @@ RunService.RenderStepped:Connect(function()
 end)
 
 refs.shopToggle.Activated:Connect(function()
-	refs.shopPanel.Visible = not refs.shopPanel.Visible
+	openPanel(refs.shopPanel)
+end)
+refs.rebirthToggle.Activated:Connect(function()
+	openPanel(refs.rebirthPanel)
+end)
+refs.storeToggle.Activated:Connect(function()
+	openPanel(refs.storePanel)
+end)
+
+-- 転生は2回押しで確定する（うっかり押してリセットされないように）
+local rebirthArmedUntil = 0
+refs.rebirthButton.Activated:Connect(function()
+	if os.clock() > rebirthArmedUntil then
+		rebirthArmedUntil = os.clock() + 3
+		refs.rebirthButton.Text = "もう一度押すと転生"
+		task.delay(3, function()
+			refs.rebirthButton.Text = "転生する"
+		end)
+		return
+	end
+	rebirthArmedUntil = 0
+	refs.rebirthButton.Text = "転生する"
+	local ok, reason = Remotes.Rebirth:InvokeServer()
+	if ok then
+		Sounds.play("rebirth")
+	else
+		Ui.toast(refs, reason or "転生できませんでした", Color3.fromRGB(200, 100, 100))
+	end
+end)
+
+for id, row in refs.crownRows do
+	row.buy.Activated:Connect(function()
+		Ui.pop(row.buy)
+		local ok, reason = Remotes.BuyCrown:InvokeServer(id)
+		if ok then
+			Sounds.play("buy")
+		else
+			Ui.toast(refs, reason or "買えませんでした", Color3.fromRGB(200, 100, 100))
+		end
+	end)
+end
+
+for key, row in refs.storeRows do
+	row.buy.Activated:Connect(function()
+		local list = if row.kind == "pass" then Config.GamePasses else Config.Products
+		local offer = Config.findOffer(list, key)
+		if not offer then
+			return
+		end
+		if offer.id == 0 then
+			Ui.toast(refs, "この商品はまだ準備中です（Config の id を設定してね）", Color3.fromRGB(150, 150, 150))
+			return
+		end
+		if row.kind == "pass" then
+			if player:GetAttribute("Pass_" .. key) ~= true then
+				MarketplaceService:PromptGamePassPurchase(player, offer.id)
+			end
+		elseif not (key == "starter" and player:GetAttribute("StarterBought") == true) then
+			MarketplaceService:PromptProductPurchase(player, offer.id)
+		end
+	end)
+end
+
+refs.autoButton.Activated:Connect(function()
+	local on = player:GetAttribute("AutoShake") ~= true
+	Remotes.SetAuto:FireServer(on)
 end)
 
 for kind, row in refs.shopRows do
 	row.buy.Activated:Connect(function()
 		Ui.pop(row.buy)
 		local ok, reason = Remotes.BuyUpgrade:InvokeServer(kind)
-		if not ok then
+		if ok then
+			Sounds.play("buy")
+		else
 			Ui.toast(refs, reason or "買えませんでした", Color3.fromRGB(200, 100, 100))
 		end
 	end)
@@ -390,9 +615,41 @@ end
 for _, name in { "Coins", "PowerLevel", "Bottle", "Flavor", "BoostLevel", "Slots" } do
 	player:GetAttributeChangedSignal(name):Connect(refreshShop)
 end
+for _, name in { "Coins", "Rebirths", "Crowns", "RunBest", "Crown_height", "Crown_luck", "Crown_coin" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshRebirth)
+end
+for _, pass in Config.GamePasses do
+	player:GetAttributeChangedSignal("Pass_" .. pass.key):Connect(refreshStore)
+end
+player:GetAttributeChangedSignal("StarterBought"):Connect(refreshStore)
+player:GetAttributeChangedSignal("AutoShake"):Connect(refreshStore)
 workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
+
+-- 運ブーストの残り時間は時間とともに減るので、0.5秒ごとに表示し直す
+task.spawn(function()
+	while true do
+		refreshStatus()
+		task.wait(0.5)
+	end
+end)
+
+-- チャットで VIP の人の名前の前に [VIP] を付ける
+TextChatService.OnIncomingMessage = function(message: TextChatMessage)
+	local props = Instance.new("TextChatMessageProperties")
+	local source = message.TextSource
+	if source then
+		local speaker = Players:GetPlayerByUserId(source.UserId)
+		if speaker and speaker:GetAttribute("Pass_vip") == true then
+			props.PrefixText = "<font color='#FFCD46'>[VIP]</font> " .. message.PrefixText
+		end
+	end
+	return props
+end
 
 refreshStats()
 refreshShop()
 refreshFizz()
+refreshRebirth()
+refreshStore()
+Sounds.startMusic()
 Ui.toast(refs, "ボタンを長押しして、黄色いところで離そう！")

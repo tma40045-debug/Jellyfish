@@ -4,7 +4,7 @@
 
 local Config = {}
 
--- 数値は tests/Pacing.luau のシミュレーションで、エリア3まで約10分・エリア6まで約2時間になるよう調整した。
+-- 数値は tests/Pacing.luau のシミュレーションで、エリア3まで約10分・エリア6まで約2時間・エリア10まで約13時間になるよう調整した。
 
 -- 空のエリア。height に届くとそのエリアに入る。
 -- luck = 運の倍率、income = そのエリアのアワっこの収入倍率。
@@ -16,7 +16,14 @@ Config.Layers = {
 	{ name = "カミナリ雲", height = 1500, luck = 2, income = 8, clockTime = 17.8, tint = Color3.fromRGB(200, 180, 255) },
 	{ name = "オーロラ", height = 8000, luck = 3, income = 16, clockTime = 20, tint = Color3.fromRGB(170, 255, 210) },
 	{ name = "月のサイダー湖", height = 40000, luck = 5, income = 32, clockTime = 0, tint = Color3.fromRGB(160, 230, 255) },
+	{ name = "お菓子星雲", height = 200000, luck = 8, income = 64, clockTime = 1, tint = Color3.fromRGB(255, 190, 230) },
+	{ name = "アワアワ銀河", height = 1000000, luck = 12, income = 128, clockTime = 2, tint = Color3.fromRGB(150, 170, 255) },
+	{ name = "炭酸ブラックホール", height = 5000000, luck = 20, income = 256, clockTime = 3, tint = Color3.fromRGB(140, 110, 190) },
+	{ name = "？？？", height = 25000000, luck = 35, income = 512, clockTime = 4, tint = Color3.fromRGB(255, 250, 180) },
 }
+
+-- 転生（リボトル）できるエリア。このエリアに今回の周回で届いていることが条件
+Config.RebirthLayer = 6
 
 -- レア度。weight = 基本の重み、k = 運の効き方（運^k を重みに掛ける）、cps = 毎秒コインの基本値。
 Config.Rarities = {
@@ -36,6 +43,10 @@ Config.PetNames = {
 	{ "ゴロゴロアワ", "ピリピリソーダ", "イナズマフグ", "サンダーシュワ", "ライジンボトル", "カミナリドラゴン" },
 	{ "ヒカリアワ", "ユラユラフィズ", "オーロラジカ", "ミドリシャボン", "ポーラーフェニックス", "オーロラクイーン" },
 	{ "ツキアワ", "サイダーガニ", "ウサギソーダ", "クレーターフィズ", "ルナボトル", "ツキノシュワオウ" },
+	{ "グミアワ", "キャンディフィズ", "マシュマロン", "チョコシュワ", "ドーナツユニコーン", "スイーツエンペラー" },
+	{ "ホシアワ", "スターフィズ", "コメットネコ", "ギンガクジラ", "ネビュラドラゴン", "アワアワゴッド" },
+	{ "ヤミアワ", "ウズマキソーダ", "ブラックフィズ", "グラビティオン", "イベントホライズン", "シュワブラックキング" },
+	{ "ナゾアワ", "ハテナフィズ", "ゲンショウソーダ", "ムゲンシュワ", "ハジマリノボトル", "シュワシュワノカミ" },
 }
 
 -- 変異。レアな順に並べる（上から順に判定する）。chance は1回あたりの確率。
@@ -104,6 +115,54 @@ Config.FizzInterval = 20 * 60 -- 何秒ごとに始まるか
 Config.FizzDuration = 120 -- 何秒続くか
 Config.FizzMutationMult = 2
 
+-- 転生（リボトル）
+Config.RebirthBaseCost = 10_000_000 -- 転生に必要なコイン = これ × RebirthCostGrowth^転生回数
+Config.RebirthCostGrowth = 3
+Config.RebirthCoinBonus = 0.5 -- 転生1回ごとのコイン収入ボーナス（+50%）
+
+-- 王冠ショップ（転生でもらえる王冠で買う、ずっと残る強化）
+-- cost(レベル) = 1 + floor(レベル / 5) 個の王冠
+Config.CrownUpgrades = {
+	{ id = "height", name = "高さ", per = 0.05, max = 20 },
+	{ id = "luck", name = "運", per = 0.05, max = 20 },
+	{ id = "coin", name = "コイン", per = 0.10, max = 20 },
+}
+
+-- Robux の商品。id は Creator Hub で作ったゲームパス・開発者製品の ID に書き換える（0 のままだと売り場に「準備中」と出る）。
+-- price は表示用の目安。実際の価格は Creator Hub で決めた値が使われる。
+Config.GamePasses = {
+	{ key = "vip", name = "VIP", desc = "名前の上にVIPマーク、金色のボトル", price = 99, id = 0 },
+	{ key = "fridge4", name = "冷蔵庫+4", desc = "冷蔵庫の枠がずっと4つ増える", price = 149, id = 0 },
+	{ key = "autoShake", name = "オートシェイク", desc = "自動で振って発射（最高ボーナスはなし）", price = 199, id = 0 },
+	{ key = "coins2x", name = "コイン2倍", desc = "毎秒コインがずっと2倍", price = 299, id = 0 },
+	{ key = "lucky", name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 0 },
+	{ key = "double", name = "ダブル発射", desc = "1回でアワっこが2匹出る", price = 399, id = 0 },
+}
+
+Config.Products = {
+	{ key = "starter", name = "スターターパック", desc = "運×2を30分、レア確定1匹、冷蔵庫+1（1回だけ）", price = 79, id = 0 },
+	{ key = "bustGuard", name = "暴発ガード×10", desc = "次の10回は運の暴発なし（満タンは暴発）", price = 29, id = 0 },
+	{ key = "luck2", name = "運ブースト（小）", desc = "運×2を15分", price = 39, id = 0 },
+	{ key = "luck5", name = "運ブースト（大）", desc = "運×5を15分", price = 99, id = 0 },
+	{ key = "coinsSmall", name = "コインパック（小）", desc = "今の毎秒コインの10分ぶん", price = 49, id = 0 },
+	{ key = "coinsLarge", name = "コインパック（大）", desc = "今の毎秒コインの1時間ぶん", price = 199, id = 0 },
+	{ key = "fizz", name = "フィズタイム発動", desc = "サーバー全員に5分間フィズタイム", price = 149, id = 0 },
+}
+
+Config.AutoShakeGauge = 0.89 -- オートシェイクで離すゲージ量（最高ゾーンの手前）
+Config.LuckBoostSeconds = 15 * 60
+Config.StarterLuckSeconds = 30 * 60
+Config.BustGuardCount = 10
+Config.FizzPurchaseSeconds = 5 * 60
+Config.CoinPackSmallSeconds = 10 * 60
+Config.CoinPackLargeSeconds = 60 * 60
+Config.CoinPackMinimum = 1_000 -- 序盤でも少しは嬉しいように、最低保証
+Config.Fridge4Slots = 4
+Config.ReceiptMemory = 50 -- 二重付与を防ぐために覚えておく購入IDの数
+
+-- 一緒に連れて歩くアワっこの数（冷蔵庫の強い順）
+Config.FollowPets = 3
+
 --[[
 	腕トレのレベルから振る力を出す。
 	@param level 腕トレのレベル（0から）
@@ -119,7 +178,8 @@ end
 	@return 必要なコイン
 ]]
 function Config.powerCost(level: number): number
-	return math.floor(120 * 1.42 ^ level)
+	-- Lv40（エリア6のあたり）から先は値上がりをゆるくして、転生後のエリア7〜10が重くなりすぎないようにする
+	return math.floor(120 * 1.42 ^ math.min(level, 40) * 1.25 ^ math.max(level - 40, 0))
 end
 
 --[[
@@ -129,6 +189,39 @@ end
 ]]
 function Config.slotCost(slots: number): number
 	return math.floor(6_000 * 6 ^ (slots - Config.StartSlots))
+end
+
+--[[
+	次の転生に必要なコイン。
+	@param rebirths これまでの転生回数
+	@return 必要なコイン
+]]
+function Config.rebirthCost(rebirths: number): number
+	return Config.RebirthBaseCost * Config.RebirthCostGrowth ^ rebirths
+end
+
+--[[
+	王冠ショップの強化を level から level+1 に上げる王冠の数。
+	@param level 今のレベル
+	@return 必要な王冠
+]]
+function Config.crownCost(level: number): number
+	return 1 + math.floor(level / 5)
+end
+
+--[[
+	ゲームパスや開発者製品を key で探す。
+	@param list Config.GamePasses か Config.Products
+	@param key 探す key
+	@return 見つかった商品。無ければ nil
+]]
+function Config.findOffer(list: { any }, key: string): any?
+	for _, offer in list do
+		if offer.key == key then
+			return offer
+		end
+	end
+	return nil
 end
 
 return Config

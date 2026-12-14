@@ -14,45 +14,60 @@
       </Item>
       <Item class="RemoteFunction" referent="3">
         <Properties>
-          <string name="Name">BuyUpgrade</string>
+          <string name="Name">BuyCrown</string>
         </Properties>
       </Item>
-      <Item class="RemoteEvent" referent="4">
+      <Item class="RemoteFunction" referent="4">
         <Properties>
-          <string name="Name">FridgeUpdated</string>
+          <string name="Name">BuyUpgrade</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="5">
         <Properties>
-          <string name="Name">Landed</string>
+          <string name="Name">FridgeUpdated</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="6">
         <Properties>
-          <string name="Name">Launched</string>
+          <string name="Name">Landed</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="7">
         <Properties>
-          <string name="Name">Notify</string>
+          <string name="Name">Launched</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="8">
         <Properties>
+          <string name="Name">Notify</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteFunction" referent="9">
+        <Properties>
+          <string name="Name">Rebirth</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="10">
+        <Properties>
+          <string name="Name">SetAuto</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="11">
+        <Properties>
           <string name="Name">ShakeRelease</string>
         </Properties>
       </Item>
-      <Item class="RemoteEvent" referent="9">
+      <Item class="RemoteEvent" referent="12">
         <Properties>
           <string name="Name">ShakeStart</string>
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="10">
+    <Item class="Folder" referent="13">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -61,7 +76,7 @@
 
 local Config = {}
 
--- 数値は tests/Pacing.luau のシミュレーションで、エリア3まで約10分・エリア6まで約2時間になるよう調整した。
+-- 数値は tests/Pacing.luau のシミュレーションで、エリア3まで約10分・エリア6まで約2時間・エリア10まで約13時間になるよう調整した。
 
 -- 空のエリア。height に届くとそのエリアに入る。
 -- luck = 運の倍率、income = そのエリアのアワっこの収入倍率。
@@ -73,7 +88,14 @@ Config.Layers = {
 	{ name = "カミナリ雲", height = 1500, luck = 2, income = 8, clockTime = 17.8, tint = Color3.fromRGB(200, 180, 255) },
 	{ name = "オーロラ", height = 8000, luck = 3, income = 16, clockTime = 20, tint = Color3.fromRGB(170, 255, 210) },
 	{ name = "月のサイダー湖", height = 40000, luck = 5, income = 32, clockTime = 0, tint = Color3.fromRGB(160, 230, 255) },
+	{ name = "お菓子星雲", height = 200000, luck = 8, income = 64, clockTime = 1, tint = Color3.fromRGB(255, 190, 230) },
+	{ name = "アワアワ銀河", height = 1000000, luck = 12, income = 128, clockTime = 2, tint = Color3.fromRGB(150, 170, 255) },
+	{ name = "炭酸ブラックホール", height = 5000000, luck = 20, income = 256, clockTime = 3, tint = Color3.fromRGB(140, 110, 190) },
+	{ name = "？？？", height = 25000000, luck = 35, income = 512, clockTime = 4, tint = Color3.fromRGB(255, 250, 180) },
 }
+
+-- 転生（リボトル）できるエリア。このエリアに今回の周回で届いていることが条件
+Config.RebirthLayer = 6
 
 -- レア度。weight = 基本の重み、k = 運の効き方（運^k を重みに掛ける）、cps = 毎秒コインの基本値。
 Config.Rarities = {
@@ -93,6 +115,10 @@ Config.PetNames = {
 	{ "ゴロゴロアワ", "ピリピリソーダ", "イナズマフグ", "サンダーシュワ", "ライジンボトル", "カミナリドラゴン" },
 	{ "ヒカリアワ", "ユラユラフィズ", "オーロラジカ", "ミドリシャボン", "ポーラーフェニックス", "オーロラクイーン" },
 	{ "ツキアワ", "サイダーガニ", "ウサギソーダ", "クレーターフィズ", "ルナボトル", "ツキノシュワオウ" },
+	{ "グミアワ", "キャンディフィズ", "マシュマロン", "チョコシュワ", "ドーナツユニコーン", "スイーツエンペラー" },
+	{ "ホシアワ", "スターフィズ", "コメットネコ", "ギンガクジラ", "ネビュラドラゴン", "アワアワゴッド" },
+	{ "ヤミアワ", "ウズマキソーダ", "ブラックフィズ", "グラビティオン", "イベントホライズン", "シュワブラックキング" },
+	{ "ナゾアワ", "ハテナフィズ", "ゲンショウソーダ", "ムゲンシュワ", "ハジマリノボトル", "シュワシュワノカミ" },
 }
 
 -- 変異。レアな順に並べる（上から順に判定する）。chance は1回あたりの確率。
@@ -161,6 +187,54 @@ Config.FizzInterval = 20 * 60 -- 何秒ごとに始まるか
 Config.FizzDuration = 120 -- 何秒続くか
 Config.FizzMutationMult = 2
 
+-- 転生（リボトル）
+Config.RebirthBaseCost = 10_000_000 -- 転生に必要なコイン = これ × RebirthCostGrowth^転生回数
+Config.RebirthCostGrowth = 3
+Config.RebirthCoinBonus = 0.5 -- 転生1回ごとのコイン収入ボーナス（+50%）
+
+-- 王冠ショップ（転生でもらえる王冠で買う、ずっと残る強化）
+-- cost(レベル) = 1 + floor(レベル / 5) 個の王冠
+Config.CrownUpgrades = {
+	{ id = "height", name = "高さ", per = 0.05, max = 20 },
+	{ id = "luck", name = "運", per = 0.05, max = 20 },
+	{ id = "coin", name = "コイン", per = 0.10, max = 20 },
+}
+
+-- Robux の商品。id は Creator Hub で作ったゲームパス・開発者製品の ID に書き換える（0 のままだと売り場に「準備中」と出る）。
+-- price は表示用の目安。実際の価格は Creator Hub で決めた値が使われる。
+Config.GamePasses = {
+	{ key = "vip", name = "VIP", desc = "名前の上にVIPマーク、金色のボトル", price = 99, id = 0 },
+	{ key = "fridge4", name = "冷蔵庫+4", desc = "冷蔵庫の枠がずっと4つ増える", price = 149, id = 0 },
+	{ key = "autoShake", name = "オートシェイク", desc = "自動で振って発射（最高ボーナスはなし）", price = 199, id = 0 },
+	{ key = "coins2x", name = "コイン2倍", desc = "毎秒コインがずっと2倍", price = 299, id = 0 },
+	{ key = "lucky", name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 0 },
+	{ key = "double", name = "ダブル発射", desc = "1回でアワっこが2匹出る", price = 399, id = 0 },
+}
+
+Config.Products = {
+	{ key = "starter", name = "スターターパック", desc = "運×2を30分、レア確定1匹、冷蔵庫+1（1回だけ）", price = 79, id = 0 },
+	{ key = "bustGuard", name = "暴発ガード×10", desc = "次の10回は運の暴発なし（満タンは暴発）", price = 29, id = 0 },
+	{ key = "luck2", name = "運ブースト（小）", desc = "運×2を15分", price = 39, id = 0 },
+	{ key = "luck5", name = "運ブースト（大）", desc = "運×5を15分", price = 99, id = 0 },
+	{ key = "coinsSmall", name = "コインパック（小）", desc = "今の毎秒コインの10分ぶん", price = 49, id = 0 },
+	{ key = "coinsLarge", name = "コインパック（大）", desc = "今の毎秒コインの1時間ぶん", price = 199, id = 0 },
+	{ key = "fizz", name = "フィズタイム発動", desc = "サーバー全員に5分間フィズタイム", price = 149, id = 0 },
+}
+
+Config.AutoShakeGauge = 0.89 -- オートシェイクで離すゲージ量（最高ゾーンの手前）
+Config.LuckBoostSeconds = 15 * 60
+Config.StarterLuckSeconds = 30 * 60
+Config.BustGuardCount = 10
+Config.FizzPurchaseSeconds = 5 * 60
+Config.CoinPackSmallSeconds = 10 * 60
+Config.CoinPackLargeSeconds = 60 * 60
+Config.CoinPackMinimum = 1_000 -- 序盤でも少しは嬉しいように、最低保証
+Config.Fridge4Slots = 4
+Config.ReceiptMemory = 50 -- 二重付与を防ぐために覚えておく購入IDの数
+
+-- 一緒に連れて歩くアワっこの数（冷蔵庫の強い順）
+Config.FollowPets = 3
+
 --[[
 	腕トレのレベルから振る力を出す。
 	@param level 腕トレのレベル（0から）
@@ -176,7 +250,8 @@ end
 	@return 必要なコイン
 ]]
 function Config.powerCost(level: number): number
-	return math.floor(120 * 1.42 ^ level)
+	-- Lv40（エリア6のあたり）から先は値上がりをゆるくして、転生後のエリア7〜10が重くなりすぎないようにする
+	return math.floor(120 * 1.42 ^ math.min(level, 40) * 1.25 ^ math.max(level - 40, 0))
 end
 
 --[[
@@ -188,11 +263,127 @@ function Config.slotCost(slots: number): number
 	return math.floor(6_000 * 6 ^ (slots - Config.StartSlots))
 end
 
+--[[
+	次の転生に必要なコイン。
+	@param rebirths これまでの転生回数
+	@return 必要なコイン
+]]
+function Config.rebirthCost(rebirths: number): number
+	return Config.RebirthBaseCost * Config.RebirthCostGrowth ^ rebirths
+end
+
+--[[
+	王冠ショップの強化を level から level+1 に上げる王冠の数。
+	@param level 今のレベル
+	@return 必要な王冠
+]]
+function Config.crownCost(level: number): number
+	return 1 + math.floor(level / 5)
+end
+
+--[[
+	ゲームパスや開発者製品を key で探す。
+	@param list Config.GamePasses か Config.Products
+	@param key 探す key
+	@return 見つかった商品。無ければ nil
+]]
+function Config.findOffer(list: { any }, key: string): any?
+	for _, offer in list do
+		if offer.key == key then
+			return offer
+		end
+	end
+	return nil
+end
+
 return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">DataLock</string>
+          <string name="Source"><![CDATA[--!strict
+-- セーブデータの「使用中ロック」のルール。
+-- 同じアカウントで2つのサーバーに同時に入ったとき、古いデータで新しいデータを上書きしないようにする。
+-- DataStore の UpdateAsync の中で使う純粋な関数だけを置き、Roblox の外でもテストできるようにしている。
+--
+-- 保存する形: { data = プレイヤーデータ, lock = { server = サーバーID, time = 最後に書いた時刻 } | nil }
+
+local DataLock = {}
+
+-- これより長く更新されていないロックは「落ちたサーバーの置き忘れ」とみなして奪ってよい（秒）。
+-- 自動保存（5分ごと）でロックの時刻を更新するので、その2回ぶんより長くしておく。
+DataLock.STALE_SECONDS = 15 * 60
+
+export type Lock = { server: string, time: number }
+export type Record = { data: any, lock: Lock? }
+
+--[[
+	DataStore から読んだ値を、決まった形（Record）にそろえる。
+	ロックの仕組みを入れる前の古いセーブ（データそのもの）もそのまま読めるようにする。
+	@param stored DataStore の値（nil もありうる）
+	@return Record
+]]
+function DataLock.toRecord(stored: any): Record
+	if type(stored) ~= "table" then
+		return { data = nil, lock = nil }
+	end
+	if stored.data ~= nil or stored.lock ~= nil then
+		local lock = stored.lock
+		if type(lock) == "table" and type(lock.server) == "string" and type(lock.time) == "number" then
+			return { data = stored.data, lock = { server = lock.server, time = lock.time } }
+		end
+		return { data = stored.data, lock = nil }
+	end
+	-- 古い形式：テーブル全体がプレイヤーデータ
+	return { data = stored, lock = nil }
+end
+
+--[[
+	ロックを取ろうとする（参加したとき）。
+	@param stored DataStore の今の値
+	@param server 自分のサーバーID（game.JobId）
+	@param now 今の時刻（os.time）
+	@return 取れたら書き込む Record、取れなければ nil
+]]
+function DataLock.acquire(stored: any, server: string, now: number): Record?
+	local record = DataLock.toRecord(stored)
+	local lock = record.lock
+	if lock and lock.server ~= server and now - lock.time < DataLock.STALE_SECONDS then
+		return nil -- ほかのサーバーが使用中
+	end
+	return { data = record.data, lock = { server = server, time = now } }
+end
+
+--[[
+	データを書き込む（自動保存・購入直後・退出時）。
+	自分のロックでなければ書かない（ほかのサーバーに奪われた後の古いデータで上書きしないため）。
+	ロックが無い場合も書かない（ほかのサーバーが奪って、使い終わって外した後かもしれないため）。
+	@param stored DataStore の今の値
+	@param server 自分のサーバーID
+	@param data 書き込むプレイヤーデータ
+	@param now 今の時刻（os.time）
+	@param release true ならロックを外す（退出時）
+	@return 書き込む Record。書いてはいけなければ nil
+]]
+function DataLock.write(stored: any, server: string, data: any, now: number, release: boolean): Record?
+	local record = DataLock.toRecord(stored)
+	local lock = record.lock
+	if not lock or lock.server ~= server then
+		return nil
+	end
+	if release then
+		return { data = data, lock = nil }
+	end
+	return { data = data, lock = { server = server, time = now } }
+end
+
+return DataLock
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">Format</string>
           <string name="Source"><![CDATA[--!strict
@@ -245,7 +436,7 @@ return Format
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Rules</string>
           <string name="Source"><![CDATA[--!strict
@@ -270,10 +461,23 @@ export type Data = {
 	flavor: number,
 	boostLevel: number,
 	slots: number,
-	bestHeight: number,
+	bestHeight: number, -- これまでの最高（転生しても消えない）
+	runBest: number, -- 今回の周回での最高（転生で0に戻る）
 	launches: number,
 	pets: { Pet },
 	lastSeen: number,
+	-- 転生と王冠ショップ
+	rebirths: number,
+	crowns: number,
+	crownLevels: { [string]: number },
+	-- 課金で手に入るもの
+	passes: { [string]: boolean }, -- 持っているゲームパス（参加時に Roblox に確認して更新する）
+	bonusSlots: number, -- スターターパックで増えた冷蔵庫の枠
+	bustGuards: number, -- 暴発ガードの残り回数
+	luck2Until: number, -- 運×2 が切れる時刻（os.time）
+	luck5Until: number, -- 運×5 が切れる時刻（os.time）
+	starterBought: boolean,
+	receipts: { string }, -- 処理済みの購入ID（二重付与を防ぐ）
 }
 
 --[[
@@ -289,9 +493,20 @@ function Rules.newData(): Data
 		boostLevel = 1,
 		slots = Config.StartSlots,
 		bestHeight = 0,
+		runBest = 0,
 		launches = 0,
 		pets = {},
 		lastSeen = 0,
+		rebirths = 0,
+		crowns = 0,
+		crownLevels = {},
+		passes = {},
+		bonusSlots = 0,
+		bustGuards = 0,
+		luck2Until = 0,
+		luck5Until = 0,
+		starterBought = false,
+		receipts = {},
 	}
 end
 
@@ -319,8 +534,35 @@ function Rules.normalize(saved: any): Data
 	data.boostLevel = math.floor(num(saved.boostLevel, 1, 1, Config.MaxBoostLevel))
 	data.slots = math.floor(num(saved.slots, Config.StartSlots, Config.StartSlots, Config.MaxSlots))
 	data.bestHeight = num(saved.bestHeight, 0, 0, math.huge)
+	data.runBest = num(saved.runBest, data.bestHeight, 0, math.huge)
 	data.launches = math.floor(num(saved.launches, 0, 0, math.huge))
 	data.lastSeen = num(saved.lastSeen, 0, 0, math.huge)
+	data.rebirths = math.floor(num(saved.rebirths, 0, 0, math.huge))
+	data.crowns = math.floor(num(saved.crowns, 0, 0, math.huge))
+	if type(saved.crownLevels) == "table" then
+		for _, upgrade in Config.CrownUpgrades do
+			data.crownLevels[upgrade.id] = math.floor(num(saved.crownLevels[upgrade.id], 0, 0, upgrade.max))
+		end
+	end
+	if type(saved.passes) == "table" then
+		for _, pass in Config.GamePasses do
+			if saved.passes[pass.key] == true then
+				data.passes[pass.key] = true
+			end
+		end
+	end
+	data.bonusSlots = math.floor(num(saved.bonusSlots, 0, 0, 1))
+	data.bustGuards = math.floor(num(saved.bustGuards, 0, 0, math.huge))
+	data.luck2Until = num(saved.luck2Until, 0, 0, math.huge)
+	data.luck5Until = num(saved.luck5Until, 0, 0, math.huge)
+	data.starterBought = saved.starterBought == true
+	if type(saved.receipts) == "table" then
+		for _, id in saved.receipts do
+			if type(id) == "string" and #data.receipts < Config.ReceiptMemory then
+				table.insert(data.receipts, id)
+			end
+		end
+	end
 	if type(saved.pets) == "table" then
 		for _, pet in saved.pets do
 			if type(pet) == "table" then
@@ -399,7 +641,56 @@ end
 	@return 高さ（m）
 ]]
 function Rules.launchHeight(data: Data, p: number, busted: boolean): number
-	return Config.power(data.powerLevel) * Rules.shakeFactor(p, busted) * Config.Bottles[data.bottle].mult
+	return Config.power(data.powerLevel)
+		* Rules.shakeFactor(p, busted)
+		* Config.Bottles[data.bottle].mult
+		* (1 + Rules.crownBonus(data, "height"))
+end
+
+--[[
+	王冠ショップの強化によるボーナス（+5% なら 0.05）。
+	@param data プレイヤーデータ
+	@param id 強化の id（"height" / "luck" / "coin"）
+	@return ボーナスの割合
+]]
+function Rules.crownBonus(data: Data, id: string): number
+	for _, upgrade in Config.CrownUpgrades do
+		if upgrade.id == id then
+			return (data.crownLevels[id] or 0) * upgrade.per
+		end
+	end
+	return 0
+end
+
+--[[
+	運ブースト（課金）の今の倍率。運×5 と運×2 が両方あれば大きいほうを使う。
+	@param data プレイヤーデータ
+	@param now 今の時刻（os.time）
+	@return 倍率（1、2、5）
+]]
+function Rules.boostLuck(data: Data, now: number): number
+	if data.luck5Until > now then
+		return 5
+	elseif data.luck2Until > now then
+		return 2
+	end
+	return 1
+end
+
+--[[
+	着地したエリアでの運の倍率（エリア × フレーバー × ゲームパス × 王冠 × ブースト）。
+	@param data プレイヤーデータ
+	@param layerIndex 着地したエリア
+	@param now 今の時刻（os.time）
+	@return 運の倍率
+]]
+function Rules.luck(data: Data, layerIndex: number, now: number): number
+	local pass = if data.passes.lucky then 1.5 else 1
+	return Config.Layers[layerIndex].luck
+		* Config.Flavors[data.flavor].luck
+		* pass
+		* (1 + Rules.crownBonus(data, "luck"))
+		* Rules.boostLuck(data, now)
 end
 
 --[[
@@ -533,6 +824,16 @@ function Rules.sortedPetIndexes(data: Data): { number }
 end
 
 --[[
+	冷蔵庫の枠の合計（買った枠 + スターターパック + 冷蔵庫+4 パス）。
+	@param data プレイヤーデータ
+	@return 枠の数
+]]
+function Rules.totalSlots(data: Data): number
+	local pass = if data.passes.fridge4 then Config.Fridge4Slots else 0
+	return data.slots + data.bonusSlots + pass
+end
+
+--[[
 	冷蔵庫に入っているアワっこ（強い順に枠の数まで）。
 	@param data プレイヤーデータ
 	@return アワっこの配列
@@ -540,7 +841,7 @@ end
 function Rules.fridge(data: Data): { Pet }
 	local result = {}
 	for _, index in Rules.sortedPetIndexes(data) do
-		if #result >= data.slots then
+		if #result >= Rules.totalSlots(data) then
 			break
 		end
 		table.insert(result, data.pets[index])
@@ -558,7 +859,17 @@ function Rules.coinsPerSecond(data: Data): number
 	for _, pet in Rules.fridge(data) do
 		total += Rules.petCps(pet)
 	end
-	return total
+	return total * Rules.coinMultiplier(data)
+end
+
+--[[
+	毎秒コインに掛かる倍率（転生 × 王冠 × コイン2倍パス）。
+	@param data プレイヤーデータ
+	@return 倍率
+]]
+function Rules.coinMultiplier(data: Data): number
+	local pass = if data.passes.coins2x then 2 else 1
+	return (1 + Config.RebirthCoinBonus * data.rebirths) * (1 + Rules.crownBonus(data, "coin")) * pass
 end
 
 --[[
@@ -649,17 +960,204 @@ function Rules.buyUpgrade(data: Data, kind: string): (boolean, string?)
 	return true, nil
 end
 
+--[[
+	着地の結果を記録する（最高記録と今回の周回の最高）。
+	@param data プレイヤーデータ（書き換える）
+	@param height 着地の高さ
+	@return 最高記録を更新したら true
+]]
+function Rules.recordHeight(data: Data, height: number): boolean
+	local isRecord = height > data.bestHeight
+	data.bestHeight = math.max(data.bestHeight, height)
+	data.runBest = math.max(data.runBest, height)
+	data.launches += 1
+	return isRecord
+end
+
+---------------------------------------------------------------------------
+-- 転生（リボトル）と王冠ショップ
+---------------------------------------------------------------------------
+
+--[[
+	今転生できるかを調べる。
+	@param data プレイヤーデータ
+	@return できるなら true。できなければ false と理由
+]]
+function Rules.canRebirth(data: Data): (boolean, string?)
+	local need = Config.Layers[Config.RebirthLayer]
+	if data.runBest < need.height then
+		return false, need.name .. " に届くと転生できます"
+	end
+	if data.coins < Config.rebirthCost(data.rebirths) then
+		return false, "コインが足りません"
+	end
+	return true, nil
+end
+
+--[[
+	転生する。コインと強化（腕トレ・ボトル・フレーバー）を最初に戻す代わりに、
+	コイン収入のボーナスと王冠1つをもらう。アワっこ・冷蔵庫の枠・追いシュワは残る。
+	@param data プレイヤーデータ（書き換える）
+	@return できたら true、だめなら false と理由
+]]
+function Rules.rebirth(data: Data): (boolean, string?)
+	local ok, reason = Rules.canRebirth(data)
+	if not ok then
+		return false, reason
+	end
+	data.rebirths += 1
+	data.crowns += 1
+	data.coins = Config.StartCoins
+	data.powerLevel = 0
+	data.bottle = 1
+	data.flavor = 1
+	data.runBest = 0
+	return true, nil
+end
+
+--[[
+	王冠ショップの強化の、次のレベルに必要な王冠の数。
+	@param data プレイヤーデータ
+	@param id 強化の id
+	@return 王冠の数。最大なら nil
+]]
+function Rules.crownUpgradeCost(data: Data, id: string): number?
+	for _, upgrade in Config.CrownUpgrades do
+		if upgrade.id == id then
+			local level = data.crownLevels[id] or 0
+			return if level < upgrade.max then Config.crownCost(level) else nil
+		end
+	end
+	return nil
+end
+
+--[[
+	王冠ショップの強化を買う。
+	@param data プレイヤーデータ（書き換える）
+	@param id 強化の id
+	@return 買えたら true、だめなら false と理由
+]]
+function Rules.buyCrownUpgrade(data: Data, id: string): (boolean, string?)
+	local cost = Rules.crownUpgradeCost(data, id)
+	if cost == nil then
+		return false, "これ以上は強化できません"
+	end
+	if data.crowns < cost then
+		return false, "王冠が足りません"
+	end
+	data.crowns -= cost
+	data.crownLevels[id] = (data.crownLevels[id] or 0) + 1
+	return true, nil
+end
+
+---------------------------------------------------------------------------
+-- 課金の効果
+---------------------------------------------------------------------------
+
+--[[
+	暴発ガードを1回使う。残っていれば減らして true を返す。
+	@param data プレイヤーデータ（書き換える）
+	@return 使えたら true
+]]
+function Rules.useBustGuard(data: Data): boolean
+	if data.bustGuards > 0 then
+		data.bustGuards -= 1
+		return true
+	end
+	return false
+end
+
+--[[
+	運ブーストを付ける。すでに効いていれば、残り時間に足す。
+	@param data プレイヤーデータ（書き換える）
+	@param which "luck2" か "luck5"
+	@param seconds 足す秒数
+	@param now 今の時刻（os.time）
+]]
+function Rules.addLuckBoost(data: Data, which: string, seconds: number, now: number)
+	if which == "luck5" then
+		data.luck5Until = math.max(data.luck5Until, now) + seconds
+	else
+		data.luck2Until = math.max(data.luck2Until, now) + seconds
+	end
+end
+
+--[[
+	コインパックでもらえるコイン（今の毎秒コイン × 秒数。少なくとも最低保証ぶん）。
+	@param data プレイヤーデータ
+	@param seconds 何秒ぶんか
+	@return コイン
+]]
+function Rules.coinPackAmount(data: Data, seconds: number): number
+	return math.max(math.floor(Rules.coinsPerSecond(data) * seconds), Config.CoinPackMinimum)
+end
+
+--[[
+	開発者製品の中身をデータに渡す。フィズタイム発動はサーバー全体の処理なのでここでは扱わない。
+	@param data プレイヤーデータ（書き換える）
+	@param key 商品の key（Config.Products）
+	@param now 今の時刻（os.time）
+	@return 渡せたら true。知らない商品なら false
+]]
+function Rules.grantProduct(data: Data, key: string, now: number): boolean
+	if key == "starter" then
+		Rules.addLuckBoost(data, "luck2", Config.StarterLuckSeconds, now)
+		if not data.starterBought then
+			-- レア確定の1匹は、今までに届いた一番高いエリアの子にする（抽選ではない）
+			Rules.addPet(data, { layer = Rules.layerFor(data.bestHeight), rarity = 3, mutation = 0 })
+			data.bonusSlots = 1
+			data.starterBought = true
+		end
+		return true
+	elseif key == "bustGuard" then
+		data.bustGuards += Config.BustGuardCount
+		return true
+	elseif key == "luck2" or key == "luck5" then
+		Rules.addLuckBoost(data, key, Config.LuckBoostSeconds, now)
+		return true
+	elseif key == "coinsSmall" then
+		data.coins += Rules.coinPackAmount(data, Config.CoinPackSmallSeconds)
+		return true
+	elseif key == "coinsLarge" then
+		data.coins += Rules.coinPackAmount(data, Config.CoinPackLargeSeconds)
+		return true
+	end
+	return false
+end
+
+--[[
+	この購入IDをもう処理したかどうか。
+	@param data プレイヤーデータ
+	@param purchaseId Roblox の購入ID
+	@return 処理済みなら true
+]]
+function Rules.hasReceipt(data: Data, purchaseId: string): boolean
+	return table.find(data.receipts, purchaseId) ~= nil
+end
+
+--[[
+	処理した購入IDを覚える。古いものから忘れて、数を一定に保つ。
+	@param data プレイヤーデータ（書き換える）
+	@param purchaseId Roblox の購入ID
+]]
+function Rules.rememberReceipt(data: Data, purchaseId: string)
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > Config.ReceiptMemory do
+		table.remove(data.receipts, 1)
+	end
+end
+
 return Rules
 ]]></string>
         </Properties>
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="14">
+  <Item class="ServerScriptService" referent="18">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="ModuleScript" referent="15">
+    <Item class="ModuleScript" referent="19">
       <Properties>
         <string name="Name">Economy</string>
         <string name="Source"><![CDATA[--!strict
@@ -695,11 +1193,12 @@ return Economy
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="16">
+    <Item class="ModuleScript" referent="20">
       <Properties>
         <string name="Name">FizzTime</string>
         <string name="Source"><![CDATA[--!strict
 -- ゴールデンフィズタイム（定期イベント）。一定時間ごとに始まり、その間は変異が出やすくなる。
+-- Robux の「フィズタイム発動」でも始まる。すでに始まっていれば時間を延長する。
 -- 状態は workspace の属性 "FizzTime" と "FizzEndsAt" でサーバーとクライアントに伝える。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -710,17 +1209,25 @@ local Remotes = ReplicatedStorage.Remotes
 local FizzTime = {}
 
 --[[
-	フィズタイムを始めて、時間が来たら終わらせる。
+	フィズタイムを始める（または延長する）。時間が来たら終わらせる。
 	@param duration 続ける秒数
+	@param buyer 課金で発動した人の名前（定期イベントなら nil）
 ]]
-function FizzTime.trigger(duration: number)
+function FizzTime.trigger(duration: number, buyer: string?)
+	local now = workspace:GetServerTimeNow()
+	local endsAt = workspace:GetAttribute("FizzEndsAt")
+	local base = if workspace:GetAttribute("FizzTime") == true and typeof(endsAt) == "number" then math.max(endsAt, now) else now
 	workspace:SetAttribute("FizzTime", true)
-	workspace:SetAttribute("FizzEndsAt", workspace:GetServerTimeNow() + duration)
-	Remotes.Notify:FireAllClients("ゴールデンフィズタイム！ 変異が2倍出やすいよ")
-	task.delay(duration, function()
-		-- 途中で延長されていたら（課金で再発動など）まだ終わらせない
-		local endsAt = workspace:GetAttribute("FizzEndsAt")
-		if typeof(endsAt) ~= "number" or endsAt <= workspace:GetServerTimeNow() + 0.5 then
+	workspace:SetAttribute("FizzEndsAt", base + duration)
+	if buyer then
+		Remotes.Notify:FireAllClients(buyer .. " さんがフィズタイムを発動！ みんな変異が2倍出やすいよ")
+	else
+		Remotes.Notify:FireAllClients("ゴールデンフィズタイム！ 変異が2倍出やすいよ")
+	end
+	task.delay(base + duration - now, function()
+		-- 途中で延長されていたら、まだ終わらせない
+		local current = workspace:GetAttribute("FizzEndsAt")
+		if typeof(current) ~= "number" or current <= workspace:GetServerTimeNow() + 0.5 then
 			workspace:SetAttribute("FizzTime", false)
 		end
 	end)
@@ -743,7 +1250,7 @@ return FizzTime
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="17">
+    <Item class="ModuleScript" referent="21">
       <Properties>
         <string name="Name">LaunchService</string>
         <string name="Source"><![CDATA[--!strict
@@ -782,6 +1289,7 @@ local rng = Random.new()
 local shaking: { [Player]: Shake } = {}
 local flights: { [Player]: Flight } = {}
 local launchLog: { LogEntry } = {}
+local autoOn: { [Player]: boolean } = {}
 
 --[[
 	ゴールデンフィズタイム中かどうか。FizzTime モジュールが workspace の属性で知らせる。
@@ -827,7 +1335,7 @@ end
 	@param busted 暴発かどうか（色を変える）
 	@return ボトルの Part。キャラクターがいなければ nil
 ]]
-local function spawnBottle(player: Player, busted: boolean): BasePart?
+local function spawnBottle(player: Player, busted: boolean, vip: boolean): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -837,7 +1345,10 @@ local function spawnBottle(player: Player, busted: boolean): BasePart?
 	bottle.Name = player.Name .. "_Bottle"
 	bottle.Shape = Enum.PartType.Cylinder
 	bottle.Size = Vector3.new(4, 2, 2)
-	bottle.Color = if busted then Color3.fromRGB(255, 120, 80) else Color3.fromRGB(120, 210, 255)
+	bottle.Color = if busted
+		then Color3.fromRGB(255, 120, 80)
+		elseif vip then Color3.fromRGB(255, 205, 70)
+		else Color3.fromRGB(120, 210, 255)
 	bottle.Material = Enum.Material.Glass
 	bottle.Transparency = 0.2
 	bottle.Anchored = true
@@ -846,6 +1357,22 @@ local function spawnBottle(player: Player, busted: boolean): BasePart?
 	-- 円柱は横向きなので、立てるために Z 軸で90度回す
 	local start = CFrame.new(root.Position + root.CFrame.LookVector * 5 + Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	bottle.CFrame = start
+
+	-- 赤いキャップ。ボトル本体に溶接して一緒に飛ばす
+	local cap = Instance.new("Part")
+	cap.Name = "Cap"
+	cap.Shape = Enum.PartType.Cylinder
+	cap.Size = Vector3.new(0.5, 1.3, 1.3)
+	cap.Color = Color3.fromRGB(230, 60, 60)
+	cap.CanCollide = false
+	cap.CanQuery = false
+	cap.Massless = true
+	cap.CFrame = start * CFrame.new(2.25, 0, 0)
+	cap.Parent = bottle
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = bottle
+	weld.Part1 = cap
+	weld.Parent = cap
 
 	local trail = Instance.new("ParticleEmitter")
 	trail.Name = "Fizz"
@@ -889,34 +1416,42 @@ local function land(player: Player, flight: Flight)
 	local others = countKanpai(player, flight.launchedAt)
 	local height = Rules.finalHeight(flight.base, flight.boosts, others)
 	local layerIndex = Rules.layerFor(height)
-	local luck = Config.Layers[layerIndex].luck * Config.Flavors[data.flavor].luck
+	local luck = Rules.luck(data, layerIndex, os.time())
 	local mutationMult = if isFizzTime() then Config.FizzMutationMult else 1
 
-	local pet: Rules.Pet = {
-		layer = layerIndex,
-		rarity = Rules.rollRarity(luck, rng),
-		mutation = Rules.rollMutation(mutationMult, rng),
-	}
-	local sold = Rules.addPet(data, pet)
-	local isRecord = height > data.bestHeight
-	data.bestHeight = math.max(data.bestHeight, height)
-	data.launches += 1
+	-- ダブル発射のパスがあれば2匹出る
+	local count = if data.passes.double then 2 else 1
+	local pets = {}
+	local sold = 0
+	for _ = 1, count do
+		local pet: Rules.Pet = {
+			layer = layerIndex,
+			rarity = Rules.rollRarity(luck, rng),
+			mutation = Rules.rollMutation(mutationMult, rng),
+		}
+		sold += Rules.addPet(data, pet)
+		table.insert(pets, {
+			name = Rules.petName(pet),
+			rarity = pet.rarity,
+			mutation = pet.mutation,
+			cps = Rules.petCps(pet),
+		})
+	end
+	local isRecord = Rules.recordHeight(data, height)
 
 	PlayerData.sync(player)
 	PlayerData.sendFridge(player)
 	Remotes.Landed:FireClient(player, {
 		height = height,
 		layer = layerIndex,
-		petName = Rules.petName(pet),
-		rarity = pet.rarity,
-		mutation = pet.mutation,
-		cps = Rules.petCps(pet),
+		pets = pets,
 		boosts = flight.boosts,
 		kanpai = others,
 		busted = flight.busted,
 		perfect = flight.perfect,
 		record = isRecord,
 		sold = sold,
+		canRebirth = (Rules.canRebirth(data)),
 	})
 end
 
@@ -942,7 +1477,7 @@ local function launch(player: Player, p: number, busted: boolean)
 		launchedAt = now,
 		busted = busted,
 		perfect = Rules.isPerfect(p, busted),
-		bottle = spawnBottle(player, busted),
+		bottle = spawnBottle(player, busted, data.passes.vip == true),
 	}
 	flights[player] = flight
 	Remotes.Launched:FireClient(player, {
@@ -963,7 +1498,13 @@ local function onShakeStart(player: Player)
 	if shaking[player] or flights[player] or not PlayerData.get(player) then
 		return
 	end
-	local shake: Shake = { t0 = os.clock(), bustAt = Rules.rollBustAt(rng) }
+	-- 暴発ガードがあれば、運の暴発はなし（満タンまで振ったときだけ暴発）
+	local data = PlayerData.get(player) :: Rules.Data
+	local guarded = Rules.useBustGuard(data)
+	if guarded then
+		PlayerData.sync(player)
+	end
+	local shake: Shake = { t0 = os.clock(), bustAt = if guarded then 1 else Rules.rollBustAt(rng) }
 	shaking[player] = shake
 	-- 暴発の時刻を過ぎても離していなければ暴発（通信の遅れ分だけ待ってあげる）
 	task.delay(shake.bustAt * Config.FillTime + LATENCY, function()
@@ -1012,13 +1553,48 @@ local function onBoost(player: Player)
 end
 
 --[[
+	オートシェイクの切り替え。ゲームパスを持っている人だけ有効にできる。
+	オンの間はサーバーが自動で振って、決まったゲージ量で離す（「シュワ最高！」にはならない量）。
+	@param player プレイヤー
+	@param on オンにするなら true
+]]
+local function onSetAuto(player: Player, on: unknown)
+	local data = PlayerData.get(player)
+	if not data or not data.passes.autoShake or on ~= true then
+		autoOn[player] = nil
+		player:SetAttribute("AutoShake", false)
+		return
+	end
+	if autoOn[player] then
+		return
+	end
+	autoOn[player] = true
+	player:SetAttribute("AutoShake", true)
+	task.spawn(function()
+		while autoOn[player] and player.Parent do
+			if not shaking[player] and not flights[player] and PlayerData.get(player) then
+				player:SetAttribute("AutoShaking", true)
+				task.wait(Config.AutoShakeGauge * Config.FillTime)
+				player:SetAttribute("AutoShaking", false)
+				if autoOn[player] and player.Parent and not shaking[player] and not flights[player] then
+					launch(player, Config.AutoShakeGauge, false)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
+--[[
 	リモートイベントをつなぐ。サーバー起動時に1回だけ呼ぶ。
 ]]
 function LaunchService.start()
 	Remotes.ShakeStart.OnServerEvent:Connect(onShakeStart)
 	Remotes.ShakeRelease.OnServerEvent:Connect(onShakeRelease)
 	Remotes.Boost.OnServerEvent:Connect(onBoost)
+	Remotes.SetAuto.OnServerEvent:Connect(onSetAuto)
 	Players.PlayerRemoving:Connect(function(player)
+		autoOn[player] = nil
 		shaking[player] = nil
 		local flight = flights[player]
 		if flight and flight.bottle then
@@ -1032,7 +1608,7 @@ return LaunchService
 ]]></string>
       </Properties>
     </Item>
-    <Item class="Script" referent="18">
+    <Item class="Script" referent="22">
       <Properties>
         <string name="Name">Main</string>
         <token name="RunContext">0</token>
@@ -1044,61 +1620,525 @@ local LaunchService = require(script.Parent.LaunchService)
 local Economy = require(script.Parent.Economy)
 local Shop = require(script.Parent.Shop)
 local FizzTime = require(script.Parent.FizzTime)
+local Monetization = require(script.Parent.Monetization)
+local PetFollowers = require(script.Parent.PetFollowers)
 local World = require(script.Parent.World)
 
 World.build()
 LaunchService.start()
 Shop.start()
+Monetization.start()
+PetFollowers.start()
 Economy.start()
 FizzTime.start()
 PlayerData.start() -- 最後に読み込みを始める（ほかの準備ができてからプレイヤーを受け入れる）
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="19">
+    <Item class="ModuleScript" referent="23">
+      <Properties>
+        <string name="Name">Monetization</string>
+        <string name="Source"><![CDATA[--!strict
+-- Robux の課金（ゲームパスと開発者製品）を扱うモジュール。
+-- 商品の ID は Config.GamePasses / Config.Products に書く。ID が 0 の商品は売らない。
+--
+-- 開発者製品は Roblox の決まりに従い、次の順で処理する。
+--   1. すでに処理した購入ID なら「付与済み」と返す（二重付与を防ぐ）
+--   2. 中身を渡し、購入IDを覚える
+--   3. すぐ保存し、保存できたときだけ「付与済み」と返す（できなければ Roblox が後でもう一度呼ぶ）
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local FizzTime = require(script.Parent.FizzTime)
+local Remotes = ReplicatedStorage.Remotes
+
+local Monetization = {}
+
+--[[
+	ID からゲームパスの設定を探す。
+	@param id ゲームパスID
+	@return 設定。無ければ nil
+]]
+local function passById(id: number): any?
+	for _, pass in Config.GamePasses do
+		if pass.id ~= 0 and pass.id == id then
+			return pass
+		end
+	end
+	return nil
+end
+
+--[[
+	ID から開発者製品の設定を探す。
+	@param id 製品ID
+	@return 設定。無ければ nil
+]]
+local function productById(id: number): any?
+	for _, product in Config.Products do
+		if product.id ~= 0 and product.id == id then
+			return product
+		end
+	end
+	return nil
+end
+
+--[[
+	VIP の名札を頭の上に付ける。
+	@param character キャラクター
+]]
+local function addVipTag(character: Model)
+	local head = character:WaitForChild("Head", 10) :: BasePart?
+	if not head or head:FindFirstChild("VipTag") then
+		return
+	end
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "VipTag"
+	tag.Size = UDim2.fromOffset(80, 28)
+	tag.StudsOffset = Vector3.new(0, 2.6, 0)
+	tag.AlwaysOnTop = true
+	tag.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(255, 205, 70)
+	label.Text = "VIP"
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Color3.fromRGB(90, 60, 0)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = label
+	label.Parent = tag
+	tag.Parent = head
+end
+
+--[[
+	ゲームパスを持っていることをデータに反映し、見た目や枠を更新する。
+	@param player プレイヤー
+	@param key パスの key
+]]
+local function applyPass(player: Player, key: string)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	data.passes[key] = true
+	PlayerData.sync(player)
+	if key == "fridge4" then
+		PlayerData.sendFridge(player)
+	elseif key == "vip" and player.Character then
+		task.spawn(addVipTag, player.Character)
+	end
+end
+
+--[[
+	参加したときに、持っているゲームパスを Roblox に確認する。
+	@param player プレイヤー
+	@param data プレイヤーデータ
+]]
+local function checkPasses(player: Player, data: Rules.Data)
+	for _, pass in Config.GamePasses do
+		if pass.id ~= 0 and not data.passes[pass.key] then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+			end)
+			if ok and owns then
+				applyPass(player, pass.key)
+			end
+		end
+	end
+	if data.passes.vip then
+		player.CharacterAdded:Connect(addVipTag)
+		if player.Character then
+			task.spawn(addVipTag, player.Character)
+		end
+	end
+end
+
+--[[
+	開発者製品の購入を処理する（Roblox から呼ばれる）。
+	@param receipt 購入情報
+	@return 付与済みか、まだか
+]]
+local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local data = player and PlayerData.get(player)
+	local product = productById(receipt.ProductId)
+	if not player or not data or not product then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local purchaseId = tostring(receipt.PurchaseId)
+	if Rules.hasReceipt(data, purchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+
+	if product.key == "fizz" then
+		FizzTime.trigger(Config.FizzPurchaseSeconds, player.DisplayName)
+	elseif not Rules.grantProduct(data, product.key, os.time()) then
+		warn("[Monetization] 中身が決まっていない商品:", product.key)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	Rules.rememberReceipt(data, purchaseId)
+	PlayerData.sync(player)
+	PlayerData.sendFridge(player)
+
+	if not PlayerData.saveNow(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	Remotes.Notify:FireClient(player, product.name .. " を受け取りました。ありがとう！")
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+--[[
+	購入の受け取りと、ゲームパスの確認をつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function Monetization.start()
+	MarketplaceService.ProcessReceipt = processReceipt
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local pass = passById(passId)
+		if purchased and pass then
+			applyPass(player, pass.key)
+			Remotes.Notify:FireClient(player, pass.name .. " を手に入れました。ありがとう！")
+			if pass.key == "vip" then
+				player.CharacterAdded:Connect(addVipTag)
+			end
+		end
+	end)
+
+	PlayerData.loaded.Event:Connect(checkPasses)
+end
+
+return Monetization
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="24">
+      <Properties>
+        <string name="Name">PetFollowers</string>
+        <string name="Source"><![CDATA[--!strict
+-- 冷蔵庫の強い子（上位 Config.FollowPets 匹）を、3Dのアワっことしてプレイヤーの後ろに連れて歩かせる。
+-- 見た目はパーツを組み合わせて作る（モデルを用意しなくても動く）。
+-- 本物の3Dモデルに差し替えたいときは、makePetModel の中身を「モデルを複製する」処理に変えればよい。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+
+local PetFollowers = {}
+
+-- 体の色。エリアごとに少しずつ違う色にして、同じレア度でも見分けやすくする
+local LAYER_COLORS = {
+	Color3.fromRGB(150, 220, 255),
+	Color3.fromRGB(255, 200, 150),
+	Color3.fromRGB(240, 240, 255),
+	Color3.fromRGB(200, 170, 255),
+	Color3.fromRGB(160, 255, 200),
+	Color3.fromRGB(170, 230, 255),
+	Color3.fromRGB(255, 180, 220),
+	Color3.fromRGB(150, 160, 255),
+	Color3.fromRGB(120, 90, 170),
+	Color3.fromRGB(255, 245, 170),
+}
+
+-- 変異ごとの見た目（キラキラの色と、体の質感）
+local MUTATION_LOOKS = {
+	{ sparkle = Color3.fromRGB(140, 90, 255), material = Enum.Material.Neon }, -- ギャラクシー
+	{ sparkle = Color3.fromRGB(255, 120, 200), material = Enum.Material.Glass }, -- ニジイロ
+	{ sparkle = Color3.fromRGB(255, 230, 90), material = Enum.Material.SmoothPlastic }, -- キラキラ
+	{ sparkle = Color3.fromRGB(180, 240, 255), material = Enum.Material.Ice }, -- キンキン
+}
+
+-- 後ろに並ぶ位置（キャラクターから見たずれ）
+local OFFSETS = {
+	Vector3.new(-3, 1, 4),
+	Vector3.new(3, 1, 4),
+	Vector3.new(0, 2.5, 6),
+}
+
+local folders: { [Player]: Folder } = {}
+local shown: { [Player]: string } = {} -- 今連れているアワっこの組み合わせ（変わらなければ作り直さない）
+
+--[[
+	体に小さな部品（目・ほっぺ）を溶接する。
+	@param body 体のパーツ
+	@param size 部品の大きさ
+	@param offset 体の中心からのずれ
+	@param color 色
+]]
+local function attach(body: BasePart, size: number, offset: Vector3, color: Color3)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(size, size, size)
+	p.Color = color
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CFrame = body.CFrame * CFrame.new(offset)
+	p.Parent = body
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = body
+	weld.Part1 = p
+	weld.Parent = p
+end
+
+--[[
+	アワっこ1匹の見た目を作る。大きさはレア度で、色はエリアで、キラキラは変異で変わる。
+	@param pet アワっこ
+	@return 体のパーツ（目などはこの子として付く）
+]]
+local function makePetModel(pet: Rules.Pet): BasePart
+	local size = 1.2 + pet.rarity * 0.25
+	local body = Instance.new("Part")
+	body.Name = "Pet"
+	body.Shape = Enum.PartType.Ball
+	body.Size = Vector3.new(size, size, size)
+	body.Color = LAYER_COLORS[pet.layer] or Color3.new(1, 1, 1)
+	body.Material = Enum.Material.Glass
+	body.Transparency = 0.15
+	body.CanCollide = false
+	body.CanQuery = false
+	body.CanTouch = false
+	body.Massless = true
+	body.CFrame = CFrame.new(0, -500, 0)
+
+	-- 目とほっぺ（-Z が正面）
+	attach(body, size * 0.18, Vector3.new(-size * 0.18, size * 0.1, -size * 0.42), Color3.fromRGB(30, 30, 40))
+	attach(body, size * 0.18, Vector3.new(size * 0.18, size * 0.1, -size * 0.42), Color3.fromRGB(30, 30, 40))
+	attach(body, size * 0.14, Vector3.new(-size * 0.3, -size * 0.08, -size * 0.36), Color3.fromRGB(255, 150, 170))
+	attach(body, size * 0.14, Vector3.new(size * 0.3, -size * 0.08, -size * 0.36), Color3.fromRGB(255, 150, 170))
+
+	-- レア度の色の光
+	local light = Instance.new("PointLight")
+	light.Color = Config.Rarities[pet.rarity].color
+	light.Brightness = 0.5 + pet.rarity * 0.3
+	light.Range = 4 + pet.rarity
+	light.Parent = body
+
+	if pet.mutation > 0 then
+		local look = MUTATION_LOOKS[pet.mutation]
+		body.Material = look.material
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = look.sparkle
+		sparkles.Parent = body
+	end
+
+	-- 名前
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.fromOffset(140, 22)
+	tag.StudsOffset = Vector3.new(0, size * 0.5 + 0.8, 0)
+	tag.MaxDistance = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = Rules.petName(pet)
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Config.Rarities[pet.rarity].color
+	label.TextStrokeTransparency = 0.3
+	label.Parent = tag
+	tag.Parent = body
+	return body
+end
+
+--[[
+	アワっこをキャラクターの決まった位置に、ふわっとついて来させる。
+	@param body アワっこの体
+	@param root キャラクターの HumanoidRootPart
+	@param offset キャラクターから見た位置
+]]
+local function follow(body: BasePart, root: BasePart, offset: Vector3)
+	local petAttachment = Instance.new("Attachment")
+	petAttachment.Parent = body
+	local target = Instance.new("Attachment")
+	target.Name = "PetSlot"
+	target.Position = offset
+	target.Parent = root
+
+	local align = Instance.new("AlignPosition")
+	align.Attachment0 = petAttachment
+	align.Attachment1 = target
+	align.MaxForce = 5000
+	align.Responsiveness = 18
+	align.Parent = body
+
+	local turn = Instance.new("AlignOrientation")
+	turn.Attachment0 = petAttachment
+	turn.Attachment1 = target
+	turn.MaxTorque = 5000
+	turn.Responsiveness = 18
+	turn.Parent = body
+
+	-- 消えるときに、キャラクター側の目印も一緒に消す
+	body.Destroying:Connect(function()
+		target:Destroy()
+	end)
+end
+
+--[[
+	連れて歩くアワっこの組み合わせを、比べやすい文字にする。
+	@param data プレイヤーデータ
+	@return 「エリア-レア度-変異」を並べた文字
+]]
+local function signature(data: Rules.Data): string
+	local parts = {}
+	for i, pet in Rules.fridge(data) do
+		if i > Config.FollowPets then
+			break
+		end
+		table.insert(parts, string.format("%d-%d-%d", pet.layer, pet.rarity, pet.mutation))
+	end
+	return table.concat(parts, ",")
+end
+
+--[[
+	プレイヤーが連れているアワっこを、今の冷蔵庫の上位に作り直す。
+	@param player プレイヤー
+	@param force true なら組み合わせが同じでも作り直す（キャラクターが出直したとき）
+]]
+local function refresh(player: Player, force: boolean?)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local sig = signature(data)
+	if not force and shown[player] == sig and folders[player] then
+		return
+	end
+	shown[player] = sig
+	local old = folders[player]
+	if old then
+		old:Destroy()
+		folders[player] = nil
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = player.Name .. "_Pets"
+	folder.Parent = workspace
+	folders[player] = folder
+
+	for i, pet in Rules.fridge(data) do
+		if i > Config.FollowPets then
+			break
+		end
+		local offset = OFFSETS[i] or Vector3.new(0, 2, 4 + i)
+		local body = makePetModel(pet)
+		body.CFrame = root.CFrame * CFrame.new(offset)
+		body.Parent = folder
+		follow(body, root, offset)
+		-- 本人のパソコンで動きを計算させると、なめらかについて来る
+		pcall(function()
+			body:SetNetworkOwner(player)
+		end)
+	end
+end
+
+--[[
+	読み込み・冷蔵庫の変化・キャラクターの出現に合わせて作り直す。サーバー起動時に1回だけ呼ぶ。
+]]
+function PetFollowers.start()
+	PlayerData.loaded.Event:Connect(function(player: Player)
+		refresh(player)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("HumanoidRootPart", 10)
+			refresh(player, true)
+		end)
+	end)
+	PlayerData.fridgeChanged.Event:Connect(function(player: Player)
+		refresh(player, false)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		local folder = folders[player]
+		if folder then
+			folder:Destroy()
+		end
+		folders[player] = nil
+		shown[player] = nil
+	end)
+end
+
+return PetFollowers
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="25">
       <Properties>
         <string name="Name">PlayerData</string>
         <string name="Source"><![CDATA[--!strict
 -- プレイヤーデータの読み込み・保存と、画面（属性・leaderstats）への反映を担当するモジュール。
+-- 同じアカウントで2つのサーバーに入っても上書きしないよう、DataLock の「使用中ロック」を使って保存する。
 -- データの中身を変えたあとは必ず PlayerData.sync を呼び、表示を最新にする。
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
-local Rules = require(ReplicatedStorage.Shared.Rules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DataLock = require(ReplicatedStorage.Shared.DataLock)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Remotes = ReplicatedStorage.Remotes
 
 local STORE_NAME = "SodaRocket_v1"
 local AUTOSAVE_SECONDS = 300
 local RETRIES = 3
+local LOCK_WAIT_TRIES = 6 -- ほかのサーバーがロックを外すのを待つ回数
+local LOCK_WAIT_SECONDS = 5
 local BEST_STAT = "最高到達"
 local COINS_STAT = "コイン"
+local REBIRTH_STAT = "転生"
 
 local PlayerData = {}
 
+-- 読み込みが終わったときに (player, data) で発火する。課金の確認や、連れ歩くアワっこの表示に使う。
+PlayerData.loaded = Instance.new("BindableEvent")
+-- 冷蔵庫の中身が変わったときに (player) で発火する。
+PlayerData.fridgeChanged = Instance.new("BindableEvent")
+
 local store: DataStore? = nil
+local storeChecked = false
 local cache: { [Player]: Rules.Data } = {}
-local loadFailed: { [Player]: boolean } = {}
+local canSave: { [Player]: boolean } = {}
+
+--[[
+	サーバーID。Studio のテストでは JobId が空なので、代わりの文字を使う。
+	@return サーバーID
+]]
+local function serverId(): string
+	return if game.JobId ~= "" then game.JobId else "studio"
+end
 
 --[[
 	DataStore を用意する。Studio で API が無効なときは保存なしで動かす（テスト用）。
 	@return DataStore。使えなければ nil
 ]]
 local function getStore(): DataStore?
-	if store then
+	if storeChecked then
 		return store
 	end
+	storeChecked = true
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(STORE_NAME)
 	end)
 	if ok then
 		store = result
-		return result
+	else
+		warn("[PlayerData] DataStore が使えません。保存なしで動かします:", result)
 	end
-	warn("[PlayerData] DataStore が使えません。保存なしで動かします:", result)
-	return nil
+	return store
 end
 
 --[[
@@ -1128,7 +2168,7 @@ function PlayerData.get(player: Player): Rules.Data?
 end
 
 --[[
-	データの中身を、プレイヤーの属性・leaderstats・冷蔵庫の一覧に反映する。
+	データの中身を、プレイヤーの属性・leaderstats に反映する。
 	クライアントの画面はこれを見て表示を更新する。
 	@param player プレイヤー
 ]]
@@ -1137,32 +2177,49 @@ function PlayerData.sync(player: Player)
 	if not data then
 		return
 	end
-	local cps = Rules.coinsPerSecond(data)
 	player:SetAttribute("Coins", data.coins)
-	player:SetAttribute("Cps", cps)
+	player:SetAttribute("Cps", Rules.coinsPerSecond(data))
 	player:SetAttribute("BestHeight", data.bestHeight)
+	player:SetAttribute("RunBest", data.runBest)
 	player:SetAttribute("PowerLevel", data.powerLevel)
 	player:SetAttribute("Bottle", data.bottle)
 	player:SetAttribute("Flavor", data.flavor)
 	player:SetAttribute("BoostLevel", data.boostLevel)
 	player:SetAttribute("Slots", data.slots)
+	player:SetAttribute("TotalSlots", Rules.totalSlots(data))
 	player:SetAttribute("PetCount", #data.pets)
+	player:SetAttribute("Rebirths", data.rebirths)
+	player:SetAttribute("Crowns", data.crowns)
+	for _, upgrade in Config.CrownUpgrades do
+		player:SetAttribute("Crown_" .. upgrade.id, data.crownLevels[upgrade.id] or 0)
+	end
+	player:SetAttribute("BustGuards", data.bustGuards)
+	player:SetAttribute("Luck2Until", data.luck2Until)
+	player:SetAttribute("Luck5Until", data.luck5Until)
+	player:SetAttribute("StarterBought", data.starterBought)
+	for _, pass in Config.GamePasses do
+		player:SetAttribute("Pass_" .. pass.key, data.passes[pass.key] == true)
+	end
 
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		local best = stats:FindFirstChild(BEST_STAT) :: StringValue?
 		local coins = stats:FindFirstChild(COINS_STAT) :: StringValue?
+		local rebirths = stats:FindFirstChild(REBIRTH_STAT) :: IntValue?
 		if best then
 			best.Value = Format.height(data.bestHeight)
 		end
 		if coins then
 			coins.Value = Format.number(data.coins)
 		end
+		if rebirths then
+			rebirths.Value = data.rebirths
+		end
 	end
 end
 
 --[[
-	冷蔵庫の中身をクライアントへ送る。アワっこが増えたときだけ呼ぶ（毎秒は送らない）。
+	冷蔵庫の中身をクライアントへ送る。アワっこや枠が変わったときだけ呼ぶ（毎秒は送らない）。
 	@param player プレイヤー
 ]]
 function PlayerData.sendFridge(player: Player)
@@ -1179,6 +2236,7 @@ function PlayerData.sendFridge(player: Player)
 		})
 	end
 	Remotes.FridgeUpdated:FireClient(player, list)
+	PlayerData.fridgeChanged:Fire(player)
 end
 
 --[[
@@ -1191,10 +2249,42 @@ local function createLeaderstats(player: Player)
 	local best = Instance.new("StringValue")
 	best.Name = BEST_STAT
 	best.Parent = stats
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name = REBIRTH_STAT
+	rebirths.Parent = stats
 	local coins = Instance.new("StringValue")
 	coins.Name = COINS_STAT
 	coins.Parent = stats
 	stats.Parent = player
+end
+
+--[[
+	ロックを取りながらデータを読む。ほかのサーバーが使用中なら、外れるまで少し待つ。
+	@param ds DataStore
+	@param key 保存キー
+	@return 結果（"ok" / "locked" / "error"）と、読めたデータ
+]]
+local function acquire(ds: DataStore, key: string): (string, any)
+	for _ = 1, LOCK_WAIT_TRIES do
+		local acquired = nil
+		local ok, err = retry(function()
+			ds:UpdateAsync(key, function(stored)
+				local record = DataLock.acquire(stored, serverId(), os.time())
+				acquired = record
+				return record -- nil を返すと書き込みは取り消される
+			end)
+			return true
+		end)
+		if not ok then
+			warn("[PlayerData] 読み込みに失敗:", err)
+			return "error", nil
+		end
+		if acquired then
+			return "ok", (acquired :: any).data
+		end
+		task.wait(LOCK_WAIT_SECONDS)
+	end
+	return "locked", nil
 end
 
 --[[
@@ -1205,20 +2295,29 @@ local function load(player: Player)
 	local ds = getStore()
 	local saved = nil
 	if ds then
-		local ok, result = retry(function()
-			return ds:GetAsync("u_" .. player.UserId)
-		end)
-		if not ok then
+		local result, data = acquire(ds, "u_" .. player.UserId)
+		if result == "locked" then
+			player:Kick("ほかの場所でプレイ中です。そちらを終了してから、もう一度入ってください。")
+			return
+		elseif result == "error" then
 			-- 読めないまま始めると、空のデータで上書き保存してしまう。保存を止めて知らせる。
-			loadFailed[player] = true
-			warn("[PlayerData] 読み込みに失敗:", result)
 			player:Kick("データを読み込めませんでした。少し待ってから、もう一度入ってください。")
 			return
 		end
-		saved = result
+		saved = data
+		if not player.Parent then
+			-- 読み込み中に抜けた。取ったロックをすぐ外さないと、15分間ほかのサーバーに入れなくなる
+			pcall(function()
+				ds:UpdateAsync("u_" .. player.UserId, function(stored)
+					return DataLock.write(stored, serverId(), saved, os.time(), true)
+				end)
+			end)
+			return
+		end
+		canSave[player] = true
 	end
 	if not player.Parent then
-		return -- 読み込み中に抜けた
+		return
 	end
 
 	local data = Rules.normalize(saved)
@@ -1234,26 +2333,60 @@ local function load(player: Player)
 	PlayerData.sync(player)
 	PlayerData.sendFridge(player)
 	player:SetAttribute("Loaded", true)
+	PlayerData.loaded:Fire(player, data)
 end
 
 --[[
-	プレイヤーのデータを保存する。
+	プレイヤーのデータを保存する。自分のロックが無くなっていたら書かずにプレイヤーを外す。
 	@param player プレイヤー
+	@param release true ならロックを外す（退出時）
+	@return 保存できたら true
 ]]
-local function save(player: Player)
+local function save(player: Player, release: boolean): boolean
 	local data = cache[player]
 	local ds = getStore()
-	if not data or not ds or loadFailed[player] then
-		return
+	if not data then
+		return false
+	end
+	if not ds then
+		return RunService:IsStudio() -- 保存なしで動かしている Studio のテストでは、成功扱いにする
+	end
+	if not canSave[player] then
+		return false
 	end
 	data.lastSeen = os.time()
+	local written = false
 	local ok, err = retry(function()
-		ds:SetAsync("u_" .. player.UserId, data)
+		ds:UpdateAsync("u_" .. player.UserId, function(stored)
+			local record = DataLock.write(stored, serverId(), data, os.time(), release)
+			written = record ~= nil
+			return record
+		end)
 		return true
 	end)
 	if not ok then
 		warn("[PlayerData] 保存に失敗:", err)
+		return false
 	end
+	if not written then
+		-- ほかのサーバーにロックを奪われた。これ以上このサーバーでは保存しない
+		canSave[player] = false
+		warn("[PlayerData] ロックが無くなったので保存しません:", player.UserId)
+		if player.Parent then
+			player:Kick("ほかの場所でプレイが始まったため、こちらを終了しました。")
+		end
+		return false
+	end
+	return true
+end
+
+--[[
+	今すぐ保存する。Robux の購入を受け取ったときなど、確実に残したいときに使う。
+	@param player プレイヤー
+	@return 保存できたら true
+]]
+function PlayerData.saveNow(player: Player): boolean
+	return save(player, false)
 end
 
 --[[
@@ -1266,17 +2399,17 @@ function PlayerData.start()
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
-		save(player)
+		save(player, true)
 		cache[player] = nil
-		loadFailed[player] = nil
+		canSave[player] = nil
 	end)
 
 	game:BindToClose(function()
 		local threads = {}
 		for _, player in Players:GetPlayers() do
-			table.insert(threads, task.spawn(save, player))
+			table.insert(threads, task.spawn(save, player, true))
 		end
-		-- 保存が終わるまで少し待つ（BindToClose は最大30秒まで待ってくれる）
+		-- 保存が終わるまで待つ（BindToClose は最大30秒まで待ってくれる）
 		local deadline = os.clock() + 25
 		while os.clock() < deadline do
 			local running = false
@@ -1296,7 +2429,7 @@ function PlayerData.start()
 		while true do
 			task.wait(AUTOSAVE_SECONDS)
 			for _, player in Players:GetPlayers() do
-				task.spawn(save, player)
+				task.spawn(save, player, false)
 			end
 		end
 	end)
@@ -1306,14 +2439,16 @@ return PlayerData
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="20">
+    <Item class="ModuleScript" referent="26">
       <Properties>
         <string name="Name">Shop</string>
         <string name="Source"><![CDATA[--!strict
--- 強化ショップ。価格の確認とコインの引き算は必ずサーバーで行う。
+-- 強化ショップ・転生・王冠ショップの受付。価格の確認と引き算は必ずサーバーで行う。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local PlayerData = require(script.Parent.PlayerData)
 local Remotes = ReplicatedStorage.Remotes
@@ -1323,7 +2458,7 @@ local Shop = {}
 local KINDS = { power = true, bottle = true, flavor = true, boost = true, slot = true }
 
 --[[
-	クライアントからの購入リクエストを処理する。
+	コインで買う強化の購入リクエストを処理する。
 	@param player 買う人
 	@param kind 強化の種類（"power" など）
 	@return 買えたか、だめならその理由
@@ -1347,17 +2482,62 @@ local function onBuy(player: Player, kind: unknown): (boolean, string?)
 end
 
 --[[
+	転生のリクエストを処理する。
+	@param player 転生する人
+	@return できたか、だめならその理由
+]]
+local function onRebirth(player: Player): (boolean, string?)
+	local data = PlayerData.get(player)
+	if not data then
+		return false, "データの読み込み中です"
+	end
+	local ok, reason = Rules.rebirth(data)
+	if ok then
+		PlayerData.sync(player)
+		PlayerData.sendFridge(player)
+		PlayerData.saveNow(player)
+		local bonus = math.floor(Config.RebirthCoinBonus * data.rebirths * 100)
+		Remotes.Notify:FireAllClients(string.format("%s さんが %d回目の転生！", player.DisplayName, data.rebirths))
+		Remotes.Notify:FireClient(player, string.format("王冠を1つゲット！ コイン収入 +%d%%（次の転生は %s コイン）", bonus, Format.number(Config.rebirthCost(data.rebirths))))
+	end
+	return ok, reason
+end
+
+--[[
+	王冠ショップの購入リクエストを処理する。
+	@param player 買う人
+	@param id 強化の id（"height" / "luck" / "coin"）
+	@return 買えたか、だめならその理由
+]]
+local function onBuyCrown(player: Player, id: unknown): (boolean, string?)
+	if typeof(id) ~= "string" then
+		return false, "その強化はありません"
+	end
+	local data = PlayerData.get(player)
+	if not data then
+		return false, "データの読み込み中です"
+	end
+	local ok, reason = Rules.buyCrownUpgrade(data, id :: string)
+	if ok then
+		PlayerData.sync(player)
+	end
+	return ok, reason
+end
+
+--[[
 	購入用の RemoteFunction をつなぐ。サーバー起動時に1回だけ呼ぶ。
 ]]
 function Shop.start()
 	Remotes.BuyUpgrade.OnServerInvoke = onBuy
+	Remotes.Rebirth.OnServerInvoke = onRebirth
+	Remotes.BuyCrown.OnServerInvoke = onBuyCrown
 end
 
 return Shop
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="21">
+    <Item class="ModuleScript" referent="27">
       <Properties>
         <string name="Name">World</string>
         <string name="Source"><![CDATA[--!strict
@@ -1472,15 +2652,15 @@ return World
       </Properties>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="22">
+  <Item class="StarterPlayer" referent="28">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="23">
+    <Item class="StarterPlayerScripts" referent="29">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="24">
+      <Item class="LocalScript" referent="30">
         <Properties>
           <string name="Name">Main</string>
           <string name="Source"><![CDATA[--!strict
@@ -1488,15 +2668,18 @@ return World
 -- 勝ち負けに関わる計算はしない。サーバーから届いた結果を見せるだけにする。
 
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Rules = require(ReplicatedStorage.Shared.Rules)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Remotes = ReplicatedStorage.Remotes
 
@@ -1509,6 +2692,7 @@ local holding = false
 local startedAt = 0
 local flying = false
 local cameraConnection: RBXScriptConnection? = nil
+local autoStartedAt: number? = nil
 
 -- 空の色を戻すための元の値
 local baseClockTime = Lighting.ClockTime
@@ -1593,7 +2777,7 @@ local function renderFridge(list: { { name: string, rarity: number, cps: number 
 		Ui.label({ Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -12, 0, 20), Text = pet.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
 		Ui.label({ Position = UDim2.fromOffset(6, 22), Size = UDim2.new(1, -12, 0, 16), Text = rarity.name .. "  +" .. Format.number(pet.cps) .. "/秒", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(70, 80, 100), Parent = row })
 	end
-	local slots = player:GetAttribute("Slots") :: number? or Config.StartSlots
+	local slots = player:GetAttribute("TotalSlots") :: number? or Config.StartSlots
 	refs.fridgeTitle.Text = string.format("冷蔵庫 %d/%d", #list, slots)
 end
 
@@ -1602,6 +2786,127 @@ end
 ]]
 local function refreshFizz()
 	refs.fizzBanner.Visible = workspace:GetAttribute("FizzTime") == true
+end
+
+--[[
+	属性から数字を読む（無ければ fallback）。
+	@param name 属性の名前
+	@param fallback 無いときの値
+	@return 数字
+]]
+local function attr(name: string, fallback: number): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" then value else fallback
+end
+
+--[[
+	転生パネル（条件・必要コイン・王冠ショップ）を更新する。
+]]
+local function refreshRebirth()
+	local rebirths = attr("Rebirths", 0)
+	local crowns = attr("Crowns", 0)
+	local cost = Config.rebirthCost(rebirths)
+	local need = Config.Layers[Config.RebirthLayer]
+	local reached = attr("RunBest", 0) >= need.height
+	local enough = attr("Coins", 0) >= cost
+	local bonus = math.floor(Config.RebirthCoinBonus * rebirths * 100)
+	refs.rebirthInfo.Text = string.format(
+		"転生 %d回（コイン +%d%%）  王冠 %d個\n条件：%s に届く %s\n必要：%s コイン %s\nコインと腕トレ・ボトル・フレーバーは最初に戻る。アワっこと冷蔵庫の枠は残る。",
+		rebirths,
+		bonus,
+		crowns,
+		need.name,
+		if reached then "✓" else "✗",
+		Format.number(cost),
+		if enough then "✓" else "✗"
+	)
+	refs.rebirthButton.BackgroundColor3 = if reached and enough then Color3.fromRGB(170, 110, 230) else Color3.fromRGB(170, 170, 170)
+
+	for _, upgrade in Config.CrownUpgrades do
+		local row = refs.crownRows[upgrade.id]
+		local level = attr("Crown_" .. upgrade.id, 0)
+		row.info.Text = string.format("%s +%d%%  (Lv %d)", upgrade.name, math.floor(level * upgrade.per * 100 + 0.5), level)
+		if level >= upgrade.max then
+			row.buy.Text = "最大"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		else
+			local price = Config.crownCost(level)
+			row.buy.Text = "王冠 " .. price
+			row.buy.BackgroundColor3 = if crowns >= price then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(190, 120, 120)
+		end
+	end
+end
+
+--[[
+	Robux ショップの各ボタンを更新する（持っているパス・購入済みのスターターパック・準備中の商品）。
+]]
+local function refreshStore()
+	for key, row in refs.storeRows do
+		local list = if row.kind == "pass" then Config.GamePasses else Config.Products
+		local offer = Config.findOffer(list, key)
+		if not offer then
+			continue
+		end
+		if row.kind == "pass" and player:GetAttribute("Pass_" .. key) == true then
+			row.buy.Text = "持ってる"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		elseif key == "starter" and player:GetAttribute("StarterBought") == true then
+			row.buy.Text = "購入済み"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		elseif offer.id == 0 then
+			row.buy.Text = "準備中"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		else
+			row.buy.Text = "R$ " .. offer.price
+			row.buy.BackgroundColor3 = Color3.fromRGB(80, 190, 110)
+		end
+	end
+	refs.autoButton.Visible = player:GetAttribute("Pass_autoShake") == true
+	local auto = player:GetAttribute("AutoShake") == true
+	refs.autoButton.Text = if auto then "オート ON" else "オート OFF"
+	refs.autoButton.BackgroundColor3 = if auto then Color3.fromRGB(80, 190, 110) else Color3.fromRGB(150, 150, 150)
+end
+
+--[[
+	秒を「12:34」の形にする。
+	@param seconds 秒
+	@return 文字
+]]
+local function mmss(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+--[[
+	ブーストと暴発ガードの残りを、ゲージの上に表示する。
+]]
+local function refreshStatus()
+	local now = os.time()
+	local parts = {}
+	local luck5 = attr("Luck5Until", 0) - now
+	local luck2 = attr("Luck2Until", 0) - now
+	if luck5 > 0 then
+		table.insert(parts, "運×5 " .. mmss(luck5))
+	elseif luck2 > 0 then
+		table.insert(parts, "運×2 " .. mmss(luck2))
+	end
+	local guards = attr("BustGuards", 0)
+	if guards > 0 then
+		table.insert(parts, "暴発ガード あと" .. guards .. "回")
+	end
+	refs.status.Text = table.concat(parts, "   ")
+end
+
+--[[
+	左のパネルを1つだけ開く。同じタブをもう一度押すと閉じる。
+	@param target 開くパネル
+]]
+local function openPanel(target: GuiObject)
+	local wasOpen = target.Visible
+	refs.shopPanel.Visible = false
+	refs.rebirthPanel.Visible = false
+	refs.storePanel.Visible = false
+	target.Visible = not wasOpen
 end
 
 ---------------------------------------------------------------------------
@@ -1712,9 +3017,12 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 	refs.shakeButton.AutoButtonColor = false
 	refs.altitude.Visible = true
 	refs.areaBanner.Visible = false
+	Sounds.play("launch")
 	if info.busted then
+		Sounds.play("bust")
 		Ui.toast(refs, "ブシャッ！ 暴発！（高さ30%）", Color3.fromRGB(255, 120, 80))
 	elseif info.perfect then
+		Sounds.play("perfect")
 		Ui.toast(refs, "シュワ最高！ 高さ×1.3", Color3.fromRGB(255, 190, 40))
 	end
 	followBottle(info.bottle)
@@ -1722,6 +3030,7 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 	local boosts = 0
 	local function onTap()
 		boosts += 1
+		Sounds.play("boost")
 		Remotes.Boost:FireServer()
 	end
 	-- 泡は飛行時間の中に均等に出す
@@ -1740,6 +3049,7 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 		if area > currentArea then
 			currentArea = area
 			applyArea(area)
+			Sounds.play("area")
 			refs.areaBanner.Text = Config.Layers[area].name .. " に到達！"
 			refs.areaBanner.Visible = true
 		end
@@ -1761,11 +3071,26 @@ local function showResult(result: { [string]: any })
 			child:Destroy()
 		end
 	end
-	local rarity = Config.Rarities[result.rarity :: number]
-	card.BackgroundColor3 = rarity.color
+	-- 一番レアな子の色をカードの色にする（ダブル発射なら2匹）
+	local pets = result.pets :: { { name: string, rarity: number, mutation: number, cps: number } }
+	local best = pets[1]
+	for _, pet in pets do
+		if pet.rarity > best.rarity then
+			best = pet
+		end
+	end
+	card.BackgroundColor3 = Config.Rarities[best.rarity].color
 	Ui.label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 30), Text = Format.height(result.height) .. "  " .. Config.Layers[result.layer :: number].name, ZIndex = 7, Parent = card })
-	Ui.label({ Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -24, 0, 56), Text = result.petName, ZIndex = 7, Parent = card })
-	Ui.label({ Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 28), Text = rarity.name .. "  +" .. Format.number(result.cps) .. "/秒", ZIndex = 7, Parent = card })
+	local nameHeight = if #pets > 1 then 30 else 56
+	for i, pet in pets do
+		local rarity = Config.Rarities[pet.rarity]
+		local y = 46 + (i - 1) * (nameHeight + 26)
+		Ui.label({ Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, nameHeight), Text = pet.name, ZIndex = 7, Parent = card })
+		Ui.label({ Position = UDim2.fromOffset(12, y + nameHeight), Size = UDim2.new(1, -24, 0, 22), Text = rarity.name .. "  +" .. Format.number(pet.cps) .. "/秒", ZIndex = 7, Parent = card })
+	end
+	if best.rarity >= 4 then
+		Sounds.play("rare")
+	end
 	local notes = {}
 	if result.record then
 		table.insert(notes, "最高記録！")
@@ -1777,10 +3102,15 @@ local function showResult(result: { [string]: any })
 		table.insert(notes, "カンパイ×" .. (result.kanpai + 1) .. "人")
 	end
 	if result.sold > 0 then
-		table.insert(notes, "いっぱいなので1匹売却 +" .. Format.number(result.sold))
+		table.insert(notes, "いっぱいなので売却 +" .. Format.number(result.sold))
 	end
-	Ui.label({ Position = UDim2.fromOffset(12, 144), Size = UDim2.new(1, -24, 0, 26), Text = table.concat(notes, "  "), TextColor3 = Color3.fromRGB(70, 60, 30), ZIndex = 7, Parent = card })
+	if result.canRebirth then
+		table.insert(notes, "転生できるよ！")
+	end
+	Ui.label({ Position = UDim2.fromOffset(12, 172), Size = UDim2.new(1, -24, 0, 26), Text = table.concat(notes, "  "), TextColor3 = Color3.fromRGB(70, 60, 30), ZIndex = 7, Parent = card })
+	card.Size = UDim2.fromOffset(380, 210)
 	card.Visible = true
+	Sounds.play("land")
 	Ui.pop(card)
 	task.delay(2.6, function()
 		card.Visible = false
@@ -1798,6 +3128,7 @@ refs.shakeButton.MouseButton1Down:Connect(function()
 	holding = true
 	startedAt = os.clock()
 	refs.shakeButton.Text = "ガマン…！"
+	Sounds.play("shake")
 	Remotes.ShakeStart:FireServer()
 end)
 
@@ -1812,6 +3143,13 @@ end)
 
 RunService.RenderStepped:Connect(function()
 	local p = if holding then math.min((os.clock() - startedAt) / Config.FillTime, 1) else 0
+	if not holding and player:GetAttribute("AutoShaking") == true then
+		-- オートシェイク中は、サーバーが振っている様子をゲージで見せる
+		autoStartedAt = autoStartedAt or os.clock()
+		p = math.min((os.clock() - (autoStartedAt :: number)) / Config.FillTime, 1)
+	else
+		autoStartedAt = nil
+	end
 	refs.meterFill.Size = UDim2.fromScale(1, p)
 	-- 危ないゾーンに入ったら、ボトルが震えているようにボタンを揺らす
 	if holding and p > Config.DangerStart then
@@ -1827,14 +3165,81 @@ RunService.RenderStepped:Connect(function()
 end)
 
 refs.shopToggle.Activated:Connect(function()
-	refs.shopPanel.Visible = not refs.shopPanel.Visible
+	openPanel(refs.shopPanel)
+end)
+refs.rebirthToggle.Activated:Connect(function()
+	openPanel(refs.rebirthPanel)
+end)
+refs.storeToggle.Activated:Connect(function()
+	openPanel(refs.storePanel)
+end)
+
+-- 転生は2回押しで確定する（うっかり押してリセットされないように）
+local rebirthArmedUntil = 0
+refs.rebirthButton.Activated:Connect(function()
+	if os.clock() > rebirthArmedUntil then
+		rebirthArmedUntil = os.clock() + 3
+		refs.rebirthButton.Text = "もう一度押すと転生"
+		task.delay(3, function()
+			refs.rebirthButton.Text = "転生する"
+		end)
+		return
+	end
+	rebirthArmedUntil = 0
+	refs.rebirthButton.Text = "転生する"
+	local ok, reason = Remotes.Rebirth:InvokeServer()
+	if ok then
+		Sounds.play("rebirth")
+	else
+		Ui.toast(refs, reason or "転生できませんでした", Color3.fromRGB(200, 100, 100))
+	end
+end)
+
+for id, row in refs.crownRows do
+	row.buy.Activated:Connect(function()
+		Ui.pop(row.buy)
+		local ok, reason = Remotes.BuyCrown:InvokeServer(id)
+		if ok then
+			Sounds.play("buy")
+		else
+			Ui.toast(refs, reason or "買えませんでした", Color3.fromRGB(200, 100, 100))
+		end
+	end)
+end
+
+for key, row in refs.storeRows do
+	row.buy.Activated:Connect(function()
+		local list = if row.kind == "pass" then Config.GamePasses else Config.Products
+		local offer = Config.findOffer(list, key)
+		if not offer then
+			return
+		end
+		if offer.id == 0 then
+			Ui.toast(refs, "この商品はまだ準備中です（Config の id を設定してね）", Color3.fromRGB(150, 150, 150))
+			return
+		end
+		if row.kind == "pass" then
+			if player:GetAttribute("Pass_" .. key) ~= true then
+				MarketplaceService:PromptGamePassPurchase(player, offer.id)
+			end
+		elseif not (key == "starter" and player:GetAttribute("StarterBought") == true) then
+			MarketplaceService:PromptProductPurchase(player, offer.id)
+		end
+	end)
+end
+
+refs.autoButton.Activated:Connect(function()
+	local on = player:GetAttribute("AutoShake") ~= true
+	Remotes.SetAuto:FireServer(on)
 end)
 
 for kind, row in refs.shopRows do
 	row.buy.Activated:Connect(function()
 		Ui.pop(row.buy)
 		local ok, reason = Remotes.BuyUpgrade:InvokeServer(kind)
-		if not ok then
+		if ok then
+			Sounds.play("buy")
+		else
 			Ui.toast(refs, reason or "買えませんでした", Color3.fromRGB(200, 100, 100))
 		end
 	end)
@@ -1875,16 +3280,139 @@ end
 for _, name in { "Coins", "PowerLevel", "Bottle", "Flavor", "BoostLevel", "Slots" } do
 	player:GetAttributeChangedSignal(name):Connect(refreshShop)
 end
+for _, name in { "Coins", "Rebirths", "Crowns", "RunBest", "Crown_height", "Crown_luck", "Crown_coin" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshRebirth)
+end
+for _, pass in Config.GamePasses do
+	player:GetAttributeChangedSignal("Pass_" .. pass.key):Connect(refreshStore)
+end
+player:GetAttributeChangedSignal("StarterBought"):Connect(refreshStore)
+player:GetAttributeChangedSignal("AutoShake"):Connect(refreshStore)
 workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
+
+-- 運ブーストの残り時間は時間とともに減るので、0.5秒ごとに表示し直す
+task.spawn(function()
+	while true do
+		refreshStatus()
+		task.wait(0.5)
+	end
+end)
+
+-- チャットで VIP の人の名前の前に [VIP] を付ける
+TextChatService.OnIncomingMessage = function(message: TextChatMessage)
+	local props = Instance.new("TextChatMessageProperties")
+	local source = message.TextSource
+	if source then
+		local speaker = Players:GetPlayerByUserId(source.UserId)
+		if speaker and speaker:GetAttribute("Pass_vip") == true then
+			props.PrefixText = "<font color='#FFCD46'>[VIP]</font> " .. message.PrefixText
+		end
+	end
+	return props
+end
 
 refreshStats()
 refreshShop()
 refreshFizz()
+refreshRebirth()
+refreshStore()
+Sounds.startMusic()
 Ui.toast(refs, "ボタンを長押しして、黄色いところで離そう！")
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="31">
+        <Properties>
+          <string name="Name">Sounds</string>
+          <string name="Source"><![CDATA[--!strict
+-- 効果音とBGMを鳴らすモジュール。
+-- いまは Roblox に最初から入っている音を仮に使っている。
+-- Creator Store（クリエイターストア）で好きな音を選び、"rbxassetid://数字" の形で SOUND_IDS を書き換えると差し替わる。
+-- 音が見つからないときは、鳴らないだけでゲームは止まらない。
+
+local SoundService = game:GetService("SoundService")
+
+local Sounds = {}
+
+-- 音の名前 → 音のID と、音量・高さ
+local SOUND_IDS: { [string]: { id: string, volume: number, pitch: number } } = {
+	shake = { id = "rbxasset://sounds/clickfast.wav", volume = 0.4, pitch = 1.4 }, -- 振っている間
+	launch = { id = "rbxasset://sounds/swoosh.wav", volume = 0.8, pitch = 0.8 }, -- 発射
+	bust = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 1, pitch = 0.6 }, -- 暴発
+	perfect = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.8, pitch = 1.5 }, -- シュワ最高
+	boost = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, pitch = 1.2 }, -- 追いシュワ
+	area = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5, pitch = 0.9 }, -- エリア到達
+	land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.2 }, -- 着地
+	rare = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 1, pitch = 0.7 }, -- エピック以上が出た
+	buy = { id = "rbxasset://sounds/button.wav", volume = 0.6, pitch = 1 }, -- 購入
+	rebirth = { id = "rbxasset://sounds/swoosh.wav", volume = 1, pitch = 0.5 }, -- 転生
+	-- BGM は Creator Store で選んだ曲のIDを入れる（空のままなら流さない）
+	bgm = { id = "", volume = 0.3, pitch = 1 },
+}
+
+local cache: { [string]: Sound } = {}
+
+--[[
+	音の名前から Sound を用意する（1回作ったら使い回す）。
+	@param name 音の名前
+	@return Sound。IDが空なら nil
+]]
+local function get(name: string): Sound?
+	local info = SOUND_IDS[name]
+	if not info or info.id == "" then
+		return nil
+	end
+	local sound = cache[name]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = name
+		sound.SoundId = info.id
+		sound.Volume = info.volume
+		sound.PlaybackSpeed = info.pitch
+		sound.Parent = SoundService
+		cache[name] = sound
+	end
+	return sound
+end
+
+--[[
+	効果音を1回鳴らす。同じ音が重なっても途切れないよう、複製して鳴らす。
+	@param name 音の名前
+]]
+function Sounds.play(name: string)
+	local sound = get(name)
+	if not sound then
+		return
+	end
+	local copy = sound:Clone()
+	copy.Parent = SoundService
+	copy:Play()
+	copy.Ended:Once(function()
+		copy:Destroy()
+	end)
+	task.delay(10, function()
+		if copy.Parent then
+			copy:Destroy()
+		end
+	end)
+end
+
+--[[
+	BGM を流し始める（ループ）。IDが空なら何もしない。
+]]
+function Sounds.startMusic()
+	local sound = get("bgm")
+	if sound then
+		sound.Looped = true
+		sound:Play()
+	end
+end
+
+return Sounds
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">Ui</string>
           <string name="Source"><![CDATA[--!strict
@@ -1984,6 +3512,16 @@ export type Refs = {
 	shopRows: { [string]: { info: TextLabel, buy: TextButton } },
 	shopPanel: Frame,
 	shopToggle: TextButton,
+	rebirthToggle: TextButton,
+	storeToggle: TextButton,
+	rebirthPanel: Frame,
+	rebirthInfo: TextLabel,
+	rebirthButton: TextButton,
+	crownRows: { [string]: { info: TextLabel, buy: TextButton } },
+	storePanel: ScrollingFrame,
+	storeRows: { [string]: { buy: TextButton, kind: string } },
+	autoButton: TextButton,
+	status: TextLabel,
 	bubbleLayer: Frame,
 	resultCard: Frame,
 	toastHolder: Frame,
@@ -2084,7 +3622,10 @@ function Ui.build(): Refs
 	listLayout.Parent = fridgeList
 
 	-- 左：強化ショップ（開閉できる）
-	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(120, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
+	-- 左上のタブ：強化 / 転生 / ショップ（Robux）。押すとそのパネルだけが開く
+	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
+	local rebirthToggle = button({ Name = "RebirthToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 111, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "転生", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = gui })
+	local storeToggle = button({ Name = "StoreToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 214, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "ショップ", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = gui })
 	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Parent = gui })
 	local shopLayout = Instance.new("UIListLayout")
 	shopLayout.Padding = UDim.new(0, 6)
@@ -2113,6 +3654,75 @@ function Ui.build(): Refs
 		shopRows[kind] = { info = info, buy = buy }
 	end
 
+	-- 転生パネル（転生ボタンと王冠ショップ）
+	local rebirthPanel = panel({ Name = "Rebirth", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
+	local rebirthInfo = label({ Name = "Info", Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 92), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 16, TextWrapped = true, Parent = rebirthPanel })
+	local rebirthButton = button({ Name = "RebirthButton", Position = UDim2.fromOffset(10, 104), Size = UDim2.new(1, -20, 0, 50), Text = "転生する", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = rebirthPanel })
+	label({ Name = "CrownTitle", Position = UDim2.fromOffset(10, 162), Size = UDim2.new(1, -20, 0, 26), Text = "王冠ショップ（ずっと残る）", Parent = rebirthPanel })
+	local crownRows = {}
+	for i, upgrade in Config.CrownUpgrades do
+		local row = Instance.new("Frame")
+		row.Name = upgrade.id
+		row.Position = UDim2.fromOffset(10, 192 + (i - 1) * 60)
+		row.Size = UDim2.new(1, -20, 0, 54)
+		row.BackgroundColor3 = Color3.fromRGB(245, 235, 255)
+		row.Parent = rebirthPanel
+		round(row, 10)
+		local info = label({ Name = "Info", Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(160, 42), Text = upgrade.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		local buy = button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 40), Text = "", BackgroundColor3 = Color3.fromRGB(255, 190, 60), Parent = row })
+		crownRows[upgrade.id] = { info = info, buy = buy }
+	end
+
+	-- Robux ショップ（ゲームパスと開発者製品）
+	local storePanel = Instance.new("ScrollingFrame")
+	storePanel.Name = "Store"
+	storePanel.AnchorPoint = Vector2.new(0, 0.5)
+	storePanel.Position = UDim2.new(0, 8, 0.5, 30)
+	storePanel.Size = UDim2.fromOffset(300, 380)
+	storePanel.BackgroundColor3 = PANEL
+	storePanel.BackgroundTransparency = 0.1
+	storePanel.BorderSizePixel = 0
+	storePanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	storePanel.CanvasSize = UDim2.new()
+	storePanel.ScrollBarThickness = 6
+	storePanel.Visible = false
+	storePanel.Parent = gui
+	round(storePanel, 14)
+	local storeLayout = Instance.new("UIListLayout")
+	storeLayout.Padding = UDim.new(0, 6)
+	storeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	storeLayout.Parent = storePanel
+	local storePadding = Instance.new("UIPadding")
+	storePadding.PaddingTop = UDim.new(0, 8)
+	storePadding.PaddingBottom = UDim.new(0, 8)
+	storePadding.PaddingLeft = UDim.new(0, 8)
+	storePadding.PaddingRight = UDim.new(0, 14)
+	storePadding.Parent = storePanel
+	local storeRows = {}
+	local storeOrder = 0
+	for _, group in { { kind = "pass", list = Config.GamePasses }, { kind = "product", list = Config.Products } } do
+		for _, offer in group.list do
+			storeOrder += 1
+			local row = Instance.new("Frame")
+			row.Name = offer.key
+			row.LayoutOrder = storeOrder
+			row.Size = UDim2.new(1, 0, 0, 70)
+			row.BackgroundColor3 = if group.kind == "pass" then Color3.fromRGB(255, 245, 215) else Color3.fromRGB(230, 250, 235)
+			row.Parent = storePanel
+			round(row, 10)
+			label({ Name = "Title", Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(170, 24), Text = offer.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+			label({ Name = "Desc", Position = UDim2.fromOffset(8, 30), Size = UDim2.fromOffset(170, 36), Text = offer.desc, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(90, 110, 140), Parent = row })
+			local buy = button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(86, 44), Text = "R$ " .. offer.price, BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = row })
+			storeRows[offer.key] = { buy = buy, kind = group.kind }
+		end
+	end
+
+	-- オートシェイクの切り替え（パスを持っている人だけに見える）
+	local autoButton = button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -126, 1, -24), Size = UDim2.fromOffset(110, 50), Text = "オート OFF", BackgroundColor3 = Color3.fromRGB(150, 150, 150), Visible = false, Parent = gui })
+
+	-- ブーストや暴発ガードの残り（あるときだけ文字が出る）
+	local status = label({ Name = "Status", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -120), Size = UDim2.fromOffset(460, 24), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = gui })
+
 	-- 追いシュワの泡を出す層（画面全体）
 	local bubbleLayer = Instance.new("Frame")
 	bubbleLayer.Name = "Bubbles"
@@ -2129,7 +3739,7 @@ function Ui.build(): Refs
 	toastHolder.Name = "Toasts"
 	toastHolder.BackgroundTransparency = 1
 	toastHolder.AnchorPoint = Vector2.new(0.5, 1)
-	toastHolder.Position = UDim2.new(0.5, 0, 1, -130)
+	toastHolder.Position = UDim2.new(0.5, 0, 1, -150)
 	toastHolder.Size = UDim2.fromOffset(520, 200)
 	toastHolder.ZIndex = 7
 	toastHolder.Parent = gui
@@ -2158,6 +3768,16 @@ function Ui.build(): Refs
 		shopRows = shopRows,
 		shopPanel = shopPanel,
 		shopToggle = shopToggle,
+		rebirthToggle = rebirthToggle,
+		storeToggle = storeToggle,
+		rebirthPanel = rebirthPanel,
+		rebirthInfo = rebirthInfo,
+		rebirthButton = rebirthButton,
+		crownRows = crownRows,
+		storePanel = storePanel,
+		storeRows = storeRows,
+		autoButton = autoButton,
+		status = status,
 		bubbleLayer = bubbleLayer,
 		resultCard = resultCard,
 		toastHolder = toastHolder,

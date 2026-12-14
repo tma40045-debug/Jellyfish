@@ -20,10 +20,23 @@ export type Data = {
 	flavor: number,
 	boostLevel: number,
 	slots: number,
-	bestHeight: number,
+	bestHeight: number, -- これまでの最高（転生しても消えない）
+	runBest: number, -- 今回の周回での最高（転生で0に戻る）
 	launches: number,
 	pets: { Pet },
 	lastSeen: number,
+	-- 転生と王冠ショップ
+	rebirths: number,
+	crowns: number,
+	crownLevels: { [string]: number },
+	-- 課金で手に入るもの
+	passes: { [string]: boolean }, -- 持っているゲームパス（参加時に Roblox に確認して更新する）
+	bonusSlots: number, -- スターターパックで増えた冷蔵庫の枠
+	bustGuards: number, -- 暴発ガードの残り回数
+	luck2Until: number, -- 運×2 が切れる時刻（os.time）
+	luck5Until: number, -- 運×5 が切れる時刻（os.time）
+	starterBought: boolean,
+	receipts: { string }, -- 処理済みの購入ID（二重付与を防ぐ）
 }
 
 --[[
@@ -39,9 +52,20 @@ function Rules.newData(): Data
 		boostLevel = 1,
 		slots = Config.StartSlots,
 		bestHeight = 0,
+		runBest = 0,
 		launches = 0,
 		pets = {},
 		lastSeen = 0,
+		rebirths = 0,
+		crowns = 0,
+		crownLevels = {},
+		passes = {},
+		bonusSlots = 0,
+		bustGuards = 0,
+		luck2Until = 0,
+		luck5Until = 0,
+		starterBought = false,
+		receipts = {},
 	}
 end
 
@@ -69,8 +93,35 @@ function Rules.normalize(saved: any): Data
 	data.boostLevel = math.floor(num(saved.boostLevel, 1, 1, Config.MaxBoostLevel))
 	data.slots = math.floor(num(saved.slots, Config.StartSlots, Config.StartSlots, Config.MaxSlots))
 	data.bestHeight = num(saved.bestHeight, 0, 0, math.huge)
+	data.runBest = num(saved.runBest, data.bestHeight, 0, math.huge)
 	data.launches = math.floor(num(saved.launches, 0, 0, math.huge))
 	data.lastSeen = num(saved.lastSeen, 0, 0, math.huge)
+	data.rebirths = math.floor(num(saved.rebirths, 0, 0, math.huge))
+	data.crowns = math.floor(num(saved.crowns, 0, 0, math.huge))
+	if type(saved.crownLevels) == "table" then
+		for _, upgrade in Config.CrownUpgrades do
+			data.crownLevels[upgrade.id] = math.floor(num(saved.crownLevels[upgrade.id], 0, 0, upgrade.max))
+		end
+	end
+	if type(saved.passes) == "table" then
+		for _, pass in Config.GamePasses do
+			if saved.passes[pass.key] == true then
+				data.passes[pass.key] = true
+			end
+		end
+	end
+	data.bonusSlots = math.floor(num(saved.bonusSlots, 0, 0, 1))
+	data.bustGuards = math.floor(num(saved.bustGuards, 0, 0, math.huge))
+	data.luck2Until = num(saved.luck2Until, 0, 0, math.huge)
+	data.luck5Until = num(saved.luck5Until, 0, 0, math.huge)
+	data.starterBought = saved.starterBought == true
+	if type(saved.receipts) == "table" then
+		for _, id in saved.receipts do
+			if type(id) == "string" and #data.receipts < Config.ReceiptMemory then
+				table.insert(data.receipts, id)
+			end
+		end
+	end
 	if type(saved.pets) == "table" then
 		for _, pet in saved.pets do
 			if type(pet) == "table" then
@@ -149,7 +200,56 @@ end
 	@return 高さ（m）
 ]]
 function Rules.launchHeight(data: Data, p: number, busted: boolean): number
-	return Config.power(data.powerLevel) * Rules.shakeFactor(p, busted) * Config.Bottles[data.bottle].mult
+	return Config.power(data.powerLevel)
+		* Rules.shakeFactor(p, busted)
+		* Config.Bottles[data.bottle].mult
+		* (1 + Rules.crownBonus(data, "height"))
+end
+
+--[[
+	王冠ショップの強化によるボーナス（+5% なら 0.05）。
+	@param data プレイヤーデータ
+	@param id 強化の id（"height" / "luck" / "coin"）
+	@return ボーナスの割合
+]]
+function Rules.crownBonus(data: Data, id: string): number
+	for _, upgrade in Config.CrownUpgrades do
+		if upgrade.id == id then
+			return (data.crownLevels[id] or 0) * upgrade.per
+		end
+	end
+	return 0
+end
+
+--[[
+	運ブースト（課金）の今の倍率。運×5 と運×2 が両方あれば大きいほうを使う。
+	@param data プレイヤーデータ
+	@param now 今の時刻（os.time）
+	@return 倍率（1、2、5）
+]]
+function Rules.boostLuck(data: Data, now: number): number
+	if data.luck5Until > now then
+		return 5
+	elseif data.luck2Until > now then
+		return 2
+	end
+	return 1
+end
+
+--[[
+	着地したエリアでの運の倍率（エリア × フレーバー × ゲームパス × 王冠 × ブースト）。
+	@param data プレイヤーデータ
+	@param layerIndex 着地したエリア
+	@param now 今の時刻（os.time）
+	@return 運の倍率
+]]
+function Rules.luck(data: Data, layerIndex: number, now: number): number
+	local pass = if data.passes.lucky then 1.5 else 1
+	return Config.Layers[layerIndex].luck
+		* Config.Flavors[data.flavor].luck
+		* pass
+		* (1 + Rules.crownBonus(data, "luck"))
+		* Rules.boostLuck(data, now)
 end
 
 --[[
@@ -283,6 +383,16 @@ function Rules.sortedPetIndexes(data: Data): { number }
 end
 
 --[[
+	冷蔵庫の枠の合計（買った枠 + スターターパック + 冷蔵庫+4 パス）。
+	@param data プレイヤーデータ
+	@return 枠の数
+]]
+function Rules.totalSlots(data: Data): number
+	local pass = if data.passes.fridge4 then Config.Fridge4Slots else 0
+	return data.slots + data.bonusSlots + pass
+end
+
+--[[
 	冷蔵庫に入っているアワっこ（強い順に枠の数まで）。
 	@param data プレイヤーデータ
 	@return アワっこの配列
@@ -290,7 +400,7 @@ end
 function Rules.fridge(data: Data): { Pet }
 	local result = {}
 	for _, index in Rules.sortedPetIndexes(data) do
-		if #result >= data.slots then
+		if #result >= Rules.totalSlots(data) then
 			break
 		end
 		table.insert(result, data.pets[index])
@@ -308,7 +418,17 @@ function Rules.coinsPerSecond(data: Data): number
 	for _, pet in Rules.fridge(data) do
 		total += Rules.petCps(pet)
 	end
-	return total
+	return total * Rules.coinMultiplier(data)
+end
+
+--[[
+	毎秒コインに掛かる倍率（転生 × 王冠 × コイン2倍パス）。
+	@param data プレイヤーデータ
+	@return 倍率
+]]
+function Rules.coinMultiplier(data: Data): number
+	local pass = if data.passes.coins2x then 2 else 1
+	return (1 + Config.RebirthCoinBonus * data.rebirths) * (1 + Rules.crownBonus(data, "coin")) * pass
 end
 
 --[[
@@ -397,6 +517,193 @@ function Rules.buyUpgrade(data: Data, kind: string): (boolean, string?)
 		data.slots += 1
 	end
 	return true, nil
+end
+
+--[[
+	着地の結果を記録する（最高記録と今回の周回の最高）。
+	@param data プレイヤーデータ（書き換える）
+	@param height 着地の高さ
+	@return 最高記録を更新したら true
+]]
+function Rules.recordHeight(data: Data, height: number): boolean
+	local isRecord = height > data.bestHeight
+	data.bestHeight = math.max(data.bestHeight, height)
+	data.runBest = math.max(data.runBest, height)
+	data.launches += 1
+	return isRecord
+end
+
+---------------------------------------------------------------------------
+-- 転生（リボトル）と王冠ショップ
+---------------------------------------------------------------------------
+
+--[[
+	今転生できるかを調べる。
+	@param data プレイヤーデータ
+	@return できるなら true。できなければ false と理由
+]]
+function Rules.canRebirth(data: Data): (boolean, string?)
+	local need = Config.Layers[Config.RebirthLayer]
+	if data.runBest < need.height then
+		return false, need.name .. " に届くと転生できます"
+	end
+	if data.coins < Config.rebirthCost(data.rebirths) then
+		return false, "コインが足りません"
+	end
+	return true, nil
+end
+
+--[[
+	転生する。コインと強化（腕トレ・ボトル・フレーバー）を最初に戻す代わりに、
+	コイン収入のボーナスと王冠1つをもらう。アワっこ・冷蔵庫の枠・追いシュワは残る。
+	@param data プレイヤーデータ（書き換える）
+	@return できたら true、だめなら false と理由
+]]
+function Rules.rebirth(data: Data): (boolean, string?)
+	local ok, reason = Rules.canRebirth(data)
+	if not ok then
+		return false, reason
+	end
+	data.rebirths += 1
+	data.crowns += 1
+	data.coins = Config.StartCoins
+	data.powerLevel = 0
+	data.bottle = 1
+	data.flavor = 1
+	data.runBest = 0
+	return true, nil
+end
+
+--[[
+	王冠ショップの強化の、次のレベルに必要な王冠の数。
+	@param data プレイヤーデータ
+	@param id 強化の id
+	@return 王冠の数。最大なら nil
+]]
+function Rules.crownUpgradeCost(data: Data, id: string): number?
+	for _, upgrade in Config.CrownUpgrades do
+		if upgrade.id == id then
+			local level = data.crownLevels[id] or 0
+			return if level < upgrade.max then Config.crownCost(level) else nil
+		end
+	end
+	return nil
+end
+
+--[[
+	王冠ショップの強化を買う。
+	@param data プレイヤーデータ（書き換える）
+	@param id 強化の id
+	@return 買えたら true、だめなら false と理由
+]]
+function Rules.buyCrownUpgrade(data: Data, id: string): (boolean, string?)
+	local cost = Rules.crownUpgradeCost(data, id)
+	if cost == nil then
+		return false, "これ以上は強化できません"
+	end
+	if data.crowns < cost then
+		return false, "王冠が足りません"
+	end
+	data.crowns -= cost
+	data.crownLevels[id] = (data.crownLevels[id] or 0) + 1
+	return true, nil
+end
+
+---------------------------------------------------------------------------
+-- 課金の効果
+---------------------------------------------------------------------------
+
+--[[
+	暴発ガードを1回使う。残っていれば減らして true を返す。
+	@param data プレイヤーデータ（書き換える）
+	@return 使えたら true
+]]
+function Rules.useBustGuard(data: Data): boolean
+	if data.bustGuards > 0 then
+		data.bustGuards -= 1
+		return true
+	end
+	return false
+end
+
+--[[
+	運ブーストを付ける。すでに効いていれば、残り時間に足す。
+	@param data プレイヤーデータ（書き換える）
+	@param which "luck2" か "luck5"
+	@param seconds 足す秒数
+	@param now 今の時刻（os.time）
+]]
+function Rules.addLuckBoost(data: Data, which: string, seconds: number, now: number)
+	if which == "luck5" then
+		data.luck5Until = math.max(data.luck5Until, now) + seconds
+	else
+		data.luck2Until = math.max(data.luck2Until, now) + seconds
+	end
+end
+
+--[[
+	コインパックでもらえるコイン（今の毎秒コイン × 秒数。少なくとも最低保証ぶん）。
+	@param data プレイヤーデータ
+	@param seconds 何秒ぶんか
+	@return コイン
+]]
+function Rules.coinPackAmount(data: Data, seconds: number): number
+	return math.max(math.floor(Rules.coinsPerSecond(data) * seconds), Config.CoinPackMinimum)
+end
+
+--[[
+	開発者製品の中身をデータに渡す。フィズタイム発動はサーバー全体の処理なのでここでは扱わない。
+	@param data プレイヤーデータ（書き換える）
+	@param key 商品の key（Config.Products）
+	@param now 今の時刻（os.time）
+	@return 渡せたら true。知らない商品なら false
+]]
+function Rules.grantProduct(data: Data, key: string, now: number): boolean
+	if key == "starter" then
+		Rules.addLuckBoost(data, "luck2", Config.StarterLuckSeconds, now)
+		if not data.starterBought then
+			-- レア確定の1匹は、今までに届いた一番高いエリアの子にする（抽選ではない）
+			Rules.addPet(data, { layer = Rules.layerFor(data.bestHeight), rarity = 3, mutation = 0 })
+			data.bonusSlots = 1
+			data.starterBought = true
+		end
+		return true
+	elseif key == "bustGuard" then
+		data.bustGuards += Config.BustGuardCount
+		return true
+	elseif key == "luck2" or key == "luck5" then
+		Rules.addLuckBoost(data, key, Config.LuckBoostSeconds, now)
+		return true
+	elseif key == "coinsSmall" then
+		data.coins += Rules.coinPackAmount(data, Config.CoinPackSmallSeconds)
+		return true
+	elseif key == "coinsLarge" then
+		data.coins += Rules.coinPackAmount(data, Config.CoinPackLargeSeconds)
+		return true
+	end
+	return false
+end
+
+--[[
+	この購入IDをもう処理したかどうか。
+	@param data プレイヤーデータ
+	@param purchaseId Roblox の購入ID
+	@return 処理済みなら true
+]]
+function Rules.hasReceipt(data: Data, purchaseId: string): boolean
+	return table.find(data.receipts, purchaseId) ~= nil
+end
+
+--[[
+	処理した購入IDを覚える。古いものから忘れて、数を一定に保つ。
+	@param data プレイヤーデータ（書き換える）
+	@param purchaseId Roblox の購入ID
+]]
+function Rules.rememberReceipt(data: Data, purchaseId: string)
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > Config.ReceiptMemory do
+		table.remove(data.receipts, 1)
+	end
 end
 
 return Rules

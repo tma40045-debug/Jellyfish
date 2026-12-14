@@ -9,7 +9,7 @@ local Config = load("Config")
 local Rules = load("Rules")
 
 local CYCLE_SECONDS = Config.FillTime + Config.FlightTime + 1 -- 振る2秒 + 飛行5秒 + 結果を見る1秒
-local MAX_HOURS = 20
+local MAX_HOURS = 40
 
 --[[
 	決まった順の乱数を作る（毎回同じ結果になるように）。
@@ -52,9 +52,9 @@ local function simulate(seed)
 		end
 		local height = Rules.finalHeight(base, boosts, 0)
 		local layer = Rules.layerFor(height)
-		local luck = Config.Layers[layer].luck * Config.Flavors[data.flavor].luck
+		local luck = Rules.luck(data, layer, 0)
 		Rules.addPet(data, { layer = layer, rarity = Rules.rollRarity(luck, rng), mutation = Rules.rollMutation(1, rng) })
-		data.bestHeight = math.max(data.bestHeight, height)
+		Rules.recordHeight(data, height)
 		for i = 1, layer do
 			reached[i] = reached[i] or time
 		end
@@ -75,6 +75,26 @@ local function simulate(seed)
 				break
 			end
 			Rules.buyUpgrade(data, bestKind)
+		end
+
+		-- 転生できるようになったらすぐ転生し、王冠で一番安い強化を買う
+		if Rules.canRebirth(data) then
+			Rules.rebirth(data)
+			rebirthTimes = rebirthTimes or {}
+			table.insert(rebirthTimes, time)
+			while true do
+				local bestId, bestCost = nil, math.huge
+				for _, upgrade in Config.CrownUpgrades do
+					local cost = Rules.crownUpgradeCost(data, upgrade.id)
+					if cost and cost < bestCost then
+						bestId, bestCost = upgrade.id, cost
+					end
+				end
+				if not bestId or data.crowns < bestCost then
+					break
+				end
+				Rules.buyCrownUpgrade(data, bestId)
+			end
 		end
 	end
 	return reached, data
@@ -103,7 +123,17 @@ for seed = 1, runs do
 		table.insert(parts, string.format("%s:%s", Config.Layers[i].name, clock(reached[i])))
 		sums[i] = (sums[i] or 0) + (reached[i] or MAX_HOURS * 3600)
 	end
-	print(string.format("seed %d  腕トレLv%d  %s", seed, data.powerLevel, table.concat(parts, "  ")))
+	print(string.format("seed %d  転生%d回  %s", seed, data.rebirths, table.concat(parts, "  ")))
+	if rebirthTimes then
+		local list = {}
+		for i, t in rebirthTimes do
+			if i <= 6 then
+				table.insert(list, clock(t))
+			end
+		end
+		print("        転生した時刻: " .. table.concat(list, ", "))
+	end
+	rebirthTimes = nil
 end
 print("平均:")
 for i = 2, #Config.Layers do

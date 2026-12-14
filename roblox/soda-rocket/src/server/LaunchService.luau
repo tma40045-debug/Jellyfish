@@ -34,6 +34,7 @@ local rng = Random.new()
 local shaking: { [Player]: Shake } = {}
 local flights: { [Player]: Flight } = {}
 local launchLog: { LogEntry } = {}
+local autoOn: { [Player]: boolean } = {}
 
 --[[
 	ゴールデンフィズタイム中かどうか。FizzTime モジュールが workspace の属性で知らせる。
@@ -79,7 +80,7 @@ end
 	@param busted 暴発かどうか（色を変える）
 	@return ボトルの Part。キャラクターがいなければ nil
 ]]
-local function spawnBottle(player: Player, busted: boolean): BasePart?
+local function spawnBottle(player: Player, busted: boolean, vip: boolean): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -89,7 +90,10 @@ local function spawnBottle(player: Player, busted: boolean): BasePart?
 	bottle.Name = player.Name .. "_Bottle"
 	bottle.Shape = Enum.PartType.Cylinder
 	bottle.Size = Vector3.new(4, 2, 2)
-	bottle.Color = if busted then Color3.fromRGB(255, 120, 80) else Color3.fromRGB(120, 210, 255)
+	bottle.Color = if busted
+		then Color3.fromRGB(255, 120, 80)
+		elseif vip then Color3.fromRGB(255, 205, 70)
+		else Color3.fromRGB(120, 210, 255)
 	bottle.Material = Enum.Material.Glass
 	bottle.Transparency = 0.2
 	bottle.Anchored = true
@@ -98,6 +102,22 @@ local function spawnBottle(player: Player, busted: boolean): BasePart?
 	-- 円柱は横向きなので、立てるために Z 軸で90度回す
 	local start = CFrame.new(root.Position + root.CFrame.LookVector * 5 + Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	bottle.CFrame = start
+
+	-- 赤いキャップ。ボトル本体に溶接して一緒に飛ばす
+	local cap = Instance.new("Part")
+	cap.Name = "Cap"
+	cap.Shape = Enum.PartType.Cylinder
+	cap.Size = Vector3.new(0.5, 1.3, 1.3)
+	cap.Color = Color3.fromRGB(230, 60, 60)
+	cap.CanCollide = false
+	cap.CanQuery = false
+	cap.Massless = true
+	cap.CFrame = start * CFrame.new(2.25, 0, 0)
+	cap.Parent = bottle
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = bottle
+	weld.Part1 = cap
+	weld.Parent = cap
 
 	local trail = Instance.new("ParticleEmitter")
 	trail.Name = "Fizz"
@@ -141,34 +161,42 @@ local function land(player: Player, flight: Flight)
 	local others = countKanpai(player, flight.launchedAt)
 	local height = Rules.finalHeight(flight.base, flight.boosts, others)
 	local layerIndex = Rules.layerFor(height)
-	local luck = Config.Layers[layerIndex].luck * Config.Flavors[data.flavor].luck
+	local luck = Rules.luck(data, layerIndex, os.time())
 	local mutationMult = if isFizzTime() then Config.FizzMutationMult else 1
 
-	local pet: Rules.Pet = {
-		layer = layerIndex,
-		rarity = Rules.rollRarity(luck, rng),
-		mutation = Rules.rollMutation(mutationMult, rng),
-	}
-	local sold = Rules.addPet(data, pet)
-	local isRecord = height > data.bestHeight
-	data.bestHeight = math.max(data.bestHeight, height)
-	data.launches += 1
+	-- ダブル発射のパスがあれば2匹出る
+	local count = if data.passes.double then 2 else 1
+	local pets = {}
+	local sold = 0
+	for _ = 1, count do
+		local pet: Rules.Pet = {
+			layer = layerIndex,
+			rarity = Rules.rollRarity(luck, rng),
+			mutation = Rules.rollMutation(mutationMult, rng),
+		}
+		sold += Rules.addPet(data, pet)
+		table.insert(pets, {
+			name = Rules.petName(pet),
+			rarity = pet.rarity,
+			mutation = pet.mutation,
+			cps = Rules.petCps(pet),
+		})
+	end
+	local isRecord = Rules.recordHeight(data, height)
 
 	PlayerData.sync(player)
 	PlayerData.sendFridge(player)
 	Remotes.Landed:FireClient(player, {
 		height = height,
 		layer = layerIndex,
-		petName = Rules.petName(pet),
-		rarity = pet.rarity,
-		mutation = pet.mutation,
-		cps = Rules.petCps(pet),
+		pets = pets,
 		boosts = flight.boosts,
 		kanpai = others,
 		busted = flight.busted,
 		perfect = flight.perfect,
 		record = isRecord,
 		sold = sold,
+		canRebirth = (Rules.canRebirth(data)),
 	})
 end
 
@@ -194,7 +222,7 @@ local function launch(player: Player, p: number, busted: boolean)
 		launchedAt = now,
 		busted = busted,
 		perfect = Rules.isPerfect(p, busted),
-		bottle = spawnBottle(player, busted),
+		bottle = spawnBottle(player, busted, data.passes.vip == true),
 	}
 	flights[player] = flight
 	Remotes.Launched:FireClient(player, {
@@ -215,7 +243,13 @@ local function onShakeStart(player: Player)
 	if shaking[player] or flights[player] or not PlayerData.get(player) then
 		return
 	end
-	local shake: Shake = { t0 = os.clock(), bustAt = Rules.rollBustAt(rng) }
+	-- 暴発ガードがあれば、運の暴発はなし（満タンまで振ったときだけ暴発）
+	local data = PlayerData.get(player) :: Rules.Data
+	local guarded = Rules.useBustGuard(data)
+	if guarded then
+		PlayerData.sync(player)
+	end
+	local shake: Shake = { t0 = os.clock(), bustAt = if guarded then 1 else Rules.rollBustAt(rng) }
 	shaking[player] = shake
 	-- 暴発の時刻を過ぎても離していなければ暴発（通信の遅れ分だけ待ってあげる）
 	task.delay(shake.bustAt * Config.FillTime + LATENCY, function()
@@ -264,13 +298,48 @@ local function onBoost(player: Player)
 end
 
 --[[
+	オートシェイクの切り替え。ゲームパスを持っている人だけ有効にできる。
+	オンの間はサーバーが自動で振って、決まったゲージ量で離す（「シュワ最高！」にはならない量）。
+	@param player プレイヤー
+	@param on オンにするなら true
+]]
+local function onSetAuto(player: Player, on: unknown)
+	local data = PlayerData.get(player)
+	if not data or not data.passes.autoShake or on ~= true then
+		autoOn[player] = nil
+		player:SetAttribute("AutoShake", false)
+		return
+	end
+	if autoOn[player] then
+		return
+	end
+	autoOn[player] = true
+	player:SetAttribute("AutoShake", true)
+	task.spawn(function()
+		while autoOn[player] and player.Parent do
+			if not shaking[player] and not flights[player] and PlayerData.get(player) then
+				player:SetAttribute("AutoShaking", true)
+				task.wait(Config.AutoShakeGauge * Config.FillTime)
+				player:SetAttribute("AutoShaking", false)
+				if autoOn[player] and player.Parent and not shaking[player] and not flights[player] then
+					launch(player, Config.AutoShakeGauge, false)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
+--[[
 	リモートイベントをつなぐ。サーバー起動時に1回だけ呼ぶ。
 ]]
 function LaunchService.start()
 	Remotes.ShakeStart.OnServerEvent:Connect(onShakeStart)
 	Remotes.ShakeRelease.OnServerEvent:Connect(onShakeRelease)
 	Remotes.Boost.OnServerEvent:Connect(onBoost)
+	Remotes.SetAuto.OnServerEvent:Connect(onSetAuto)
 	Players.PlayerRemoving:Connect(function(player)
+		autoOn[player] = nil
 		shaking[player] = nil
 		local flight = flights[player]
 		if flight and flight.bottle then

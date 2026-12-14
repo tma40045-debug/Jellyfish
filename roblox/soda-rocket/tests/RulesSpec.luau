@@ -276,6 +276,198 @@ test("どのエリア・レア度にもアワっこの名前がある", function
 	end
 end)
 
+test("王冠・ゲームパス・ブーストが運に掛かる", function()
+	local data = Rules.newData()
+	data.flavor = 2 -- コーラ ×1.3
+	near(Rules.luck(data, 3, 1000), 1.5 * 1.3, 1e-9)
+	data.passes.lucky = true
+	data.crownLevels.luck = 4 -- +20%
+	data.luck2Until = 2000
+	near(Rules.luck(data, 3, 1000), 1.5 * 1.3 * 1.5 * 1.2 * 2, 1e-9)
+	data.luck5Until = 1500
+	eq(Rules.boostLuck(data, 1000), 5)
+	eq(Rules.boostLuck(data, 1600), 2)
+	eq(Rules.boostLuck(data, 2500), 1)
+end)
+
+test("王冠の高さボーナスが発射の高さに掛かる", function()
+	local data = Rules.newData()
+	local before = Rules.launchHeight(data, 1, false)
+	data.crownLevels.height = 2 -- +10%
+	near(Rules.launchHeight(data, 1, false), before * 1.1, 1e-9)
+end)
+
+test("冷蔵庫の枠 = 買った枠 + スターター + 冷蔵庫+4パス", function()
+	local data = Rules.newData()
+	eq(Rules.totalSlots(data), Config.StartSlots)
+	data.bonusSlots = 1
+	data.passes.fridge4 = true
+	eq(Rules.totalSlots(data), Config.StartSlots + 1 + 4)
+end)
+
+test("コイン倍率 = 転生 × 王冠 × コイン2倍パス", function()
+	local data = Rules.newData()
+	data.pets = { { layer = 1, rarity = 3, mutation = 0 } } -- 毎秒10
+	eq(Rules.coinsPerSecond(data), 10)
+	data.rebirths = 2 -- +100%
+	data.crownLevels.coin = 1 -- +10%
+	data.passes.coins2x = true
+	near(Rules.coinsPerSecond(data), 10 * 2 * 1.1 * 2, 1e-9)
+end)
+
+test("転生: 条件がそろわないとできない", function()
+	local data = Rules.newData()
+	data.coins = 1e12
+	local ok, reason = Rules.rebirth(data)
+	eq(ok, false)
+	assert(string.find(reason, Config.Layers[Config.RebirthLayer].name, 1, true), reason)
+	data.runBest = Config.Layers[Config.RebirthLayer].height
+	data.coins = Config.rebirthCost(0) - 1
+	ok, reason = Rules.rebirth(data)
+	eq(ok, false)
+	eq(reason, "コインが足りません")
+end)
+
+test("転生: 強化とコインは戻り、アワっこ・枠・追いシュワは残る", function()
+	local data = Rules.newData()
+	data.runBest = 50000
+	data.bestHeight = 50000
+	data.coins = Config.rebirthCost(0) + 5
+	data.powerLevel = 40
+	data.bottle = 3
+	data.flavor = 3
+	data.boostLevel = 4
+	data.slots = 8
+	data.pets = { { layer = 6, rarity = 5, mutation = 0 } }
+	eq((Rules.rebirth(data)), true)
+	eq(data.rebirths, 1)
+	eq(data.crowns, 1)
+	eq(data.coins, Config.StartCoins)
+	eq(data.powerLevel, 0)
+	eq(data.bottle, 1)
+	eq(data.flavor, 1)
+	eq(data.runBest, 0)
+	eq(data.bestHeight, 50000)
+	eq(data.boostLevel, 4)
+	eq(data.slots, 8)
+	eq(#data.pets, 1)
+	eq(Config.rebirthCost(1), Config.RebirthBaseCost * Config.RebirthCostGrowth)
+end)
+
+test("王冠ショップ: 5レベルごとに値段が1つ上がり、最大で止まる", function()
+	local data = Rules.newData()
+	data.crowns = 100
+	for _ = 1, 5 do
+		eq(Rules.crownUpgradeCost(data, "coin"), 1)
+		eq((Rules.buyCrownUpgrade(data, "coin")), true)
+	end
+	eq(Rules.crownUpgradeCost(data, "coin"), 2)
+	data.crownLevels.coin = 20
+	eq(Rules.crownUpgradeCost(data, "coin"), nil)
+	data.crowns = 0
+	local ok, reason = Rules.buyCrownUpgrade(data, "luck")
+	eq(ok, false)
+	eq(reason, "王冠が足りません")
+	eq(Rules.crownUpgradeCost(data, "nope"), nil)
+end)
+
+test("暴発ガードは1回ずつ減る", function()
+	local data = Rules.newData()
+	eq(Rules.useBustGuard(data), false)
+	data.bustGuards = 2
+	eq(Rules.useBustGuard(data), true)
+	eq(Rules.useBustGuard(data), true)
+	eq(Rules.useBustGuard(data), false)
+end)
+
+test("運ブーストは残り時間に足される", function()
+	local data = Rules.newData()
+	Rules.addLuckBoost(data, "luck2", 900, 1000)
+	eq(data.luck2Until, 1900)
+	Rules.addLuckBoost(data, "luck2", 900, 1500)
+	eq(data.luck2Until, 2800)
+	Rules.addLuckBoost(data, "luck5", 900, 5000)
+	eq(data.luck5Until, 5900)
+end)
+
+test("スターターパック: 1回目だけレア確定と枠、2回目からは運ブーストだけ", function()
+	local data = Rules.newData()
+	data.bestHeight = 400 -- 雲の上
+	eq(Rules.grantProduct(data, "starter", 1000), true)
+	eq(#data.pets, 1)
+	eq(data.pets[1].rarity, 3)
+	eq(data.pets[1].layer, 3)
+	eq(data.bonusSlots, 1)
+	eq(data.starterBought, true)
+	eq(data.luck2Until, 1000 + Config.StarterLuckSeconds)
+	eq(Rules.grantProduct(data, "starter", 1000), true)
+	eq(#data.pets, 1)
+	eq(data.luck2Until, 1000 + Config.StarterLuckSeconds * 2)
+end)
+
+test("コインパックは最低保証あり、知らない商品は false", function()
+	local data = Rules.newData()
+	data.coins = 0
+	eq(Rules.grantProduct(data, "coinsSmall", 0), true)
+	eq(data.coins, Config.CoinPackMinimum)
+	data.pets = { { layer = 6, rarity = 6, mutation = 0 } } -- 1500 × 32
+	data.coins = 0
+	eq(Rules.grantProduct(data, "coinsLarge", 0), true)
+	eq(data.coins, 1500 * 32 * Config.CoinPackLargeSeconds)
+	eq(Rules.grantProduct(data, "bustGuard", 0), true)
+	eq(data.bustGuards, Config.BustGuardCount)
+	eq(Rules.grantProduct(data, "fizz", 0), false)
+	eq(Rules.grantProduct(data, "unknown", 0), false)
+end)
+
+test("購入IDを覚えて二重付与を防ぐ。古いものから忘れる", function()
+	local data = Rules.newData()
+	eq(Rules.hasReceipt(data, "a"), false)
+	Rules.rememberReceipt(data, "a")
+	eq(Rules.hasReceipt(data, "a"), true)
+	for i = 1, Config.ReceiptMemory do
+		Rules.rememberReceipt(data, "x" .. i)
+	end
+	eq(#data.receipts, Config.ReceiptMemory)
+	eq(Rules.hasReceipt(data, "a"), false)
+	eq(Rules.hasReceipt(data, "x" .. Config.ReceiptMemory), true)
+end)
+
+test("normalize: 新しい項目も壊れた値から守る", function()
+	local data = Rules.normalize({
+		rebirths = 3,
+		crowns = -1,
+		crownLevels = { height = 99, luck = "x" },
+		passes = { vip = true, hack = true, coins2x = "yes" },
+		bonusSlots = 5,
+		receipts = { "p1", 5, "p2" },
+		starterBought = 1,
+	})
+	eq(data.rebirths, 3)
+	eq(data.crowns, 0)
+	eq(data.crownLevels.height, 20)
+	eq(data.crownLevels.luck, 0)
+	eq(data.passes.vip, true)
+	eq(data.passes.hack, nil)
+	eq(data.passes.coins2x, nil)
+	eq(data.bonusSlots, 1)
+	eq(#data.receipts, 2)
+	eq(data.starterBought, false)
+end)
+
+test("Robux の商品は key が重複せず、価格が決まっている", function()
+	local seen = {}
+	for _, list in { Config.GamePasses, Config.Products } do
+		for _, offer in list do
+			assert(not seen[offer.key], "duplicate " .. offer.key)
+			seen[offer.key] = true
+			assert(offer.price > 0 and type(offer.id) == "number", offer.key)
+		end
+	end
+	eq(Config.findOffer(Config.Products, "fizz").price, 149)
+	eq(Config.findOffer(Config.Products, "nope"), nil)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")
