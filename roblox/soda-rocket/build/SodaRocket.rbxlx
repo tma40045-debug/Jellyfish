@@ -1,0 +1,2212 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="0">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="1">
+      <Properties>
+        <string name="Name">Remotes</string>
+      </Properties>
+      <Item class="RemoteEvent" referent="2">
+        <Properties>
+          <string name="Name">Boost</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteFunction" referent="3">
+        <Properties>
+          <string name="Name">BuyUpgrade</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="4">
+        <Properties>
+          <string name="Name">FridgeUpdated</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="5">
+        <Properties>
+          <string name="Name">Landed</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="6">
+        <Properties>
+          <string name="Name">Launched</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="7">
+        <Properties>
+          <string name="Name">Notify</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="8">
+        <Properties>
+          <string name="Name">ShakeRelease</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="9">
+        <Properties>
+          <string name="Name">ShakeStart</string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="10">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[--!strict
+-- ゲームの数値をすべてここに集めたモジュール。
+-- バランス調整はこのファイルだけで済むようにして、ほかのスクリプトに数字を直書きしない。
+
+local Config = {}
+
+-- 数値は tests/Pacing.luau のシミュレーションで、エリア3まで約10分・エリア6まで約2時間になるよう調整した。
+
+-- 空のエリア。height に届くとそのエリアに入る。
+-- luck = 運の倍率、income = そのエリアのアワっこの収入倍率。
+-- clockTime / tint は打ち上げ中の空の見た目（クライアントの演出用）。
+Config.Layers = {
+	{ name = "公園", height = 0, luck = 1.0, income = 1, clockTime = 14, tint = Color3.fromRGB(255, 255, 255) },
+	{ name = "ビルの屋上", height = 50, luck = 1.2, income = 2, clockTime = 15.5, tint = Color3.fromRGB(255, 240, 220) },
+	{ name = "雲の上", height = 300, luck = 1.5, income = 4, clockTime = 16.5, tint = Color3.fromRGB(230, 245, 255) },
+	{ name = "カミナリ雲", height = 1500, luck = 2, income = 8, clockTime = 17.8, tint = Color3.fromRGB(200, 180, 255) },
+	{ name = "オーロラ", height = 8000, luck = 3, income = 16, clockTime = 20, tint = Color3.fromRGB(170, 255, 210) },
+	{ name = "月のサイダー湖", height = 40000, luck = 5, income = 32, clockTime = 0, tint = Color3.fromRGB(160, 230, 255) },
+}
+
+-- レア度。weight = 基本の重み、k = 運の効き方（運^k を重みに掛ける）、cps = 毎秒コインの基本値。
+Config.Rarities = {
+	{ name = "コモン", weight = 60, k = 0.0, cps = 1, color = Color3.fromRGB(200, 200, 200) },
+	{ name = "アンコモン", weight = 25, k = 0.3, cps = 3, color = Color3.fromRGB(120, 220, 120) },
+	{ name = "レア", weight = 10, k = 0.6, cps = 10, color = Color3.fromRGB(90, 160, 255) },
+	{ name = "エピック", weight = 4, k = 0.9, cps = 40, color = Color3.fromRGB(190, 110, 255) },
+	{ name = "レジェンド", weight = 0.9, k = 1.2, cps = 200, color = Color3.fromRGB(255, 190, 60) },
+	{ name = "ミシック", weight = 0.1, k = 1.5, cps = 1500, color = Color3.fromRGB(255, 90, 140) },
+}
+
+-- アワっこの名前。PetNames[エリア番号][レア度番号]。
+Config.PetNames = {
+	{ "シュワネコ", "アワワン", "ラムネズミ", "サイダーリス", "コーラクマ", "キングシュワ" },
+	{ "ハトソーダ", "アンテナアワ", "ネオンフィズ", "ビルスライム", "スカイボトル", "トップシュワドラ" },
+	{ "クモアワ", "ワタアメフィズ", "シャボンウサギ", "ニジシャボン", "フワフワペガサス", "クラウドキング" },
+	{ "ゴロゴロアワ", "ピリピリソーダ", "イナズマフグ", "サンダーシュワ", "ライジンボトル", "カミナリドラゴン" },
+	{ "ヒカリアワ", "ユラユラフィズ", "オーロラジカ", "ミドリシャボン", "ポーラーフェニックス", "オーロラクイーン" },
+	{ "ツキアワ", "サイダーガニ", "ウサギソーダ", "クレーターフィズ", "ルナボトル", "ツキノシュワオウ" },
+}
+
+-- 変異。レアな順に並べる（上から順に判定する）。chance は1回あたりの確率。
+Config.Mutations = {
+	{ name = "ギャラクシー", chance = 0.001, mult = 25 },
+	{ name = "ニジイロ", chance = 0.005, mult = 10 },
+	{ name = "キラキラ", chance = 0.02, mult = 4 },
+	{ name = "キンキン", chance = 0.05, mult = 2 },
+}
+
+-- ガマン勝負（振る→暴発）の数値
+Config.FillTime = 2.0 -- ゲージが0から1になるまでの秒数
+Config.DangerStart = 0.85 -- ここから暴発の危険がある
+Config.BustRate = 0.8 -- 暴発の確率 = (p - DangerStart) * BustRate（Tickごと）。0.96で離すと約12%で暴発
+Config.PerfectMin = 0.90 -- 「シュワ最高！」の範囲
+Config.PerfectMax = 0.98
+Config.PerfectBonus = 1.3
+Config.BustPenalty = 0.3 -- 暴発したときの高さの割合
+Config.Tick = 0.1 -- 暴発判定の間隔（秒）
+
+-- 飛行
+Config.FlightTime = 5 -- 打ち上げ演出の秒数
+Config.BoostBonus = 0.15 -- 追いシュワ1回あたりの高さボーナス
+Config.MaxBoostLevel = 5
+
+-- カンパイコンボ
+Config.KanpaiWindow = 3 -- 前後この秒数以内に打った人を数える
+Config.KanpaiBonus = 0.15 -- 1人あたりの高さボーナス
+Config.KanpaiMaxPeople = 4 -- ボーナスの対象になる人数の上限（最大 ×1.6）
+
+-- ボトル（高さの倍率）。最初の1つは持っている状態から始まる。
+Config.Bottles = {
+	{ name = "500ml", mult = 1, cost = 0 },
+	{ name = "1.5L", mult = 1.5, cost = 300_000 },
+	{ name = "2L", mult = 2, cost = 6_000_000 },
+	{ name = "業務用タンク", mult = 3, cost = 300_000_000 },
+	{ name = "消防車タンク", mult = 5, cost = 12_000_000_000 },
+}
+
+-- フレーバー（運の倍率）
+Config.Flavors = {
+	{ name = "ラムネ", luck = 1, cost = 0 },
+	{ name = "コーラ", luck = 1.3, cost = 60_000 },
+	{ name = "メロン", luck = 1.6, cost = 3_000_000 },
+	{ name = "エナジー", luck = 2, cost = 120_000_000 },
+	{ name = "宇宙サイダー", luck = 3, cost = 6_000_000_000 },
+}
+
+-- 追いシュワの回数を増やす価格。BoostCosts[今の回数] で次の回数に上がる。
+Config.BoostCosts = { 30_000, 600_000, 12_000_000, 240_000_000 }
+
+-- 冷蔵庫
+Config.StartSlots = 4
+Config.MaxSlots = 12
+Config.MaxPets = 100 -- 持てるアワっこの上限。超えたら一番弱い子を自動で売る
+Config.SellSeconds = 20 -- 自動売却の値段 = 毎秒コイン × この秒数
+
+-- 経済
+Config.StartCoins = 100
+Config.MaxPowerLevel = 100
+Config.OfflineRate = 0.3 -- 離れていた時間のうち、もらえる割合
+Config.OfflineMaxSeconds = 8 * 60 * 60
+
+-- ゴールデンフィズタイム
+Config.FizzInterval = 20 * 60 -- 何秒ごとに始まるか
+Config.FizzDuration = 120 -- 何秒続くか
+Config.FizzMutationMult = 2
+
+--[[
+	腕トレのレベルから振る力を出す。
+	@param level 腕トレのレベル（0から）
+	@return 振る力 P
+]]
+function Config.power(level: number): number
+	return 10 * 1.2 ^ level
+end
+
+--[[
+	腕トレを level から level+1 に上げる価格。
+	@param level 今の腕トレのレベル
+	@return 必要なコイン
+]]
+function Config.powerCost(level: number): number
+	return math.floor(120 * 1.42 ^ level)
+end
+
+--[[
+	冷蔵庫の枠を1つ増やす価格。増やした回数ごとに6倍になる。
+	@param slots 今の枠の数
+	@return 必要なコイン
+]]
+function Config.slotCost(slots: number): number
+	return math.floor(6_000 * 6 ^ (slots - Config.StartSlots))
+end
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">Format</string>
+          <string name="Source"><![CDATA[--!strict
+-- 大きな数字を、子どもにも読みやすい「万・億・兆」の形にする表示用モジュール。
+
+local Format = {}
+
+local UNITS = {
+	{ value = 1e16, label = "京" },
+	{ value = 1e12, label = "兆" },
+	{ value = 1e8, label = "億" },
+	{ value = 1e4, label = "万" },
+}
+
+--[[
+	数字を「1.2万」「35億」のように短くする。1万未満はカンマ区切りの整数にする。
+	@param n 数字
+	@return 表示用の文字列
+]]
+function Format.number(n: number): string
+	if n ~= n then
+		return "0"
+	end
+	local sign = if n < 0 then "-" else ""
+	n = math.abs(n)
+	for _, unit in UNITS do
+		if n >= unit.value then
+			local scaled = n / unit.value
+			local text = if scaled >= 100 then string.format("%d", math.floor(scaled)) else string.format("%.1f", math.floor(scaled * 10) / 10)
+			text = string.gsub(text, "%.0$", "")
+			return sign .. text .. unit.label
+		end
+	end
+	local whole = tostring(math.floor(n))
+	local withCommas = string.reverse((string.gsub(string.reverse(whole), "(%d%d%d)", "%1,")))
+	withCommas = string.gsub(withCommas, "^,", "")
+	return sign .. withCommas
+end
+
+--[[
+	高さを「123 m」「4.5万 m」のように表示する。
+	@param meters 高さ（m）
+	@return 表示用の文字列
+]]
+function Format.height(meters: number): string
+	return Format.number(meters) .. " m"
+end
+
+return Format
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">Rules</string>
+          <string name="Source"><![CDATA[--!strict
+-- ゲームのルール（計算と抽選）だけを集めたモジュール。
+-- Roblox のサービスに触らない純粋な関数だけにしているので、サーバーでもテストでも同じように動く。
+
+local Config = require(script.Parent.Config)
+
+local Rules = {}
+
+-- 乱数の出どころ。Random.new() をそのまま渡せるし、テストでは決まった値を返す偽物を渡せる。
+export type Rng = { NextNumber: (self: any) -> number }
+
+-- 1匹のアワっこ。layer = 生まれたエリア、rarity = レア度、mutation = 変異（0 は変異なし）。
+export type Pet = { layer: number, rarity: number, mutation: number }
+
+-- 保存するプレイヤーデータ。
+export type Data = {
+	coins: number,
+	powerLevel: number,
+	bottle: number,
+	flavor: number,
+	boostLevel: number,
+	slots: number,
+	bestHeight: number,
+	launches: number,
+	pets: { Pet },
+	lastSeen: number,
+}
+
+--[[
+	新しく始めるプレイヤーのデータを作る。
+	@return 初期値のデータ
+]]
+function Rules.newData(): Data
+	return {
+		coins = Config.StartCoins,
+		powerLevel = 0,
+		bottle = 1,
+		flavor = 1,
+		boostLevel = 1,
+		slots = Config.StartSlots,
+		bestHeight = 0,
+		launches = 0,
+		pets = {},
+		lastSeen = 0,
+	}
+end
+
+--[[
+	古いセーブや壊れたセーブを、今のデータの形にそろえる。
+	無い項目は初期値で埋め、範囲外の値は範囲内に戻す。
+	@param saved DataStore から読んだ値（nil や想定外の型もありうる）
+	@return そろえたデータ
+]]
+function Rules.normalize(saved: any): Data
+	local data = Rules.newData()
+	if type(saved) ~= "table" then
+		return data
+	end
+	local function num(value: any, fallback: number, min: number, max: number): number
+		if type(value) ~= "number" or value ~= value then
+			return fallback
+		end
+		return math.clamp(value, min, max)
+	end
+	data.coins = num(saved.coins, data.coins, 0, math.huge)
+	data.powerLevel = math.floor(num(saved.powerLevel, 0, 0, Config.MaxPowerLevel))
+	data.bottle = math.floor(num(saved.bottle, 1, 1, #Config.Bottles))
+	data.flavor = math.floor(num(saved.flavor, 1, 1, #Config.Flavors))
+	data.boostLevel = math.floor(num(saved.boostLevel, 1, 1, Config.MaxBoostLevel))
+	data.slots = math.floor(num(saved.slots, Config.StartSlots, Config.StartSlots, Config.MaxSlots))
+	data.bestHeight = num(saved.bestHeight, 0, 0, math.huge)
+	data.launches = math.floor(num(saved.launches, 0, 0, math.huge))
+	data.lastSeen = num(saved.lastSeen, 0, 0, math.huge)
+	if type(saved.pets) == "table" then
+		for _, pet in saved.pets do
+			if type(pet) == "table" then
+				local layer = math.floor(num(pet.layer, 1, 1, #Config.Layers))
+				local rarity = math.floor(num(pet.rarity, 1, 1, #Config.Rarities))
+				local mutation = math.floor(num(pet.mutation, 0, 0, #Config.Mutations))
+				table.insert(data.pets, { layer = layer, rarity = rarity, mutation = mutation })
+			end
+		end
+	end
+	return data
+end
+
+--[[
+	ゲージが p のときに、次の Tick で暴発する確率。
+	@param p ゲージ量（0〜1）
+	@return 確率（0〜1）
+]]
+function Rules.bustChance(p: number): number
+	if p <= Config.DangerStart then
+		return 0
+	end
+	return math.min((p - Config.DangerStart) * Config.BustRate, 1)
+end
+
+--[[
+	振り始めた時点で「どのゲージ量で暴発するか」を先に決める。
+	サーバーが先に決めておくことで、クライアントは暴発のタイミングを知ることができない。
+	@param rng 乱数
+	@return 暴発するゲージ量（0.85より大きく1以下。1なら満タンで必ず暴発）
+]]
+function Rules.rollBustAt(rng: Rng): number
+	local step = Config.Tick / Config.FillTime
+	local p = Config.DangerStart
+	while p < 1 do
+		p += step
+		if rng:NextNumber() < Rules.bustChance(p) then
+			return math.min(p, 1)
+		end
+	end
+	return 1
+end
+
+--[[
+	ゲージ量が高さに与える倍率 S(p)。
+	@param p ゲージ量（0〜1）
+	@param busted 暴発したかどうか
+	@return 倍率
+]]
+function Rules.shakeFactor(p: number, busted: boolean): number
+	local s = math.clamp(p, 0, 1) ^ 1.5
+	if busted then
+		return s * Config.BustPenalty
+	end
+	if p >= Config.PerfectMin and p <= Config.PerfectMax then
+		return s * Config.PerfectBonus
+	end
+	return s
+end
+
+--[[
+	「シュワ最高！」になるゲージ量かどうか。
+	@param p ゲージ量
+	@param busted 暴発したかどうか
+	@return 最高なら true
+]]
+function Rules.isPerfect(p: number, busted: boolean): boolean
+	return not busted and p >= Config.PerfectMin and p <= Config.PerfectMax
+end
+
+--[[
+	発射した瞬間の高さ（追いシュワとカンパイの前）。
+	@param data プレイヤーデータ
+	@param p ゲージ量
+	@param busted 暴発したかどうか
+	@return 高さ（m）
+]]
+function Rules.launchHeight(data: Data, p: number, busted: boolean): number
+	return Config.power(data.powerLevel) * Rules.shakeFactor(p, busted) * Config.Bottles[data.bottle].mult
+end
+
+--[[
+	カンパイコンボの倍率。
+	@param others 自分以外に、前後の時間内に打った人数
+	@return 倍率（1〜1.6）
+]]
+function Rules.kanpaiMultiplier(others: number): number
+	return 1 + Config.KanpaiBonus * math.min(others, Config.KanpaiMaxPeople)
+end
+
+--[[
+	着地したときの最終的な高さ。
+	@param base 発射した瞬間の高さ
+	@param boosts 追いシュワが成功した回数
+	@param others カンパイの相手の人数
+	@return 高さ（m）
+]]
+function Rules.finalHeight(base: number, boosts: number, others: number): number
+	return base * (1 + Config.BoostBonus * boosts) * Rules.kanpaiMultiplier(others)
+end
+
+--[[
+	高さから、到達したエリアの番号を決める。
+	@param height 高さ（m）
+	@return エリア番号（1から）
+]]
+function Rules.layerFor(height: number): number
+	local index = 1
+	for i, layer in Config.Layers do
+		if height >= layer.height then
+			index = i
+		end
+	end
+	return index
+end
+
+--[[
+	運を反映した、各レア度の出る確率を計算する。重み = 基本の重み × 運^k。
+	@param luck 運の倍率
+	@return レア度ごとの確率（合計1）
+]]
+function Rules.rarityOdds(luck: number): { number }
+	local weights = {}
+	local total = 0
+	for i, rarity in Config.Rarities do
+		weights[i] = rarity.weight * luck ^ rarity.k
+		total += weights[i]
+	end
+	for i, w in weights do
+		weights[i] = w / total
+	end
+	return weights
+end
+
+--[[
+	運を反映してレア度を抽選する。
+	@param luck 運の倍率
+	@param rng 乱数
+	@return レア度の番号（1から）
+]]
+function Rules.rollRarity(luck: number, rng: Rng): number
+	local pick = rng:NextNumber()
+	local odds = Rules.rarityOdds(luck)
+	for i, chance in odds do
+		pick -= chance
+		if pick < 0 then
+			return i
+		end
+	end
+	return #odds
+end
+
+--[[
+	変異を抽選する。レアな変異から順に判定する。
+	@param mult 確率の倍率（フィズタイム中は2）
+	@param rng 乱数
+	@return 変異の番号（0 は変異なし）
+]]
+function Rules.rollMutation(mult: number, rng: Rng): number
+	for i, mutation in Config.Mutations do
+		if rng:NextNumber() < mutation.chance * mult then
+			return i
+		end
+	end
+	return 0
+end
+
+--[[
+	アワっこ1匹の毎秒コイン。
+	@param pet アワっこ
+	@return 毎秒コイン
+]]
+function Rules.petCps(pet: Pet): number
+	local mult = if pet.mutation > 0 then Config.Mutations[pet.mutation].mult else 1
+	return Config.Rarities[pet.rarity].cps * Config.Layers[pet.layer].income * mult
+end
+
+--[[
+	アワっこの表示名（変異があれば頭に付ける）。
+	@param pet アワっこ
+	@return 表示名
+]]
+function Rules.petName(pet: Pet): string
+	local name = Config.PetNames[pet.layer][pet.rarity]
+	if pet.mutation > 0 then
+		return Config.Mutations[pet.mutation].name .. " " .. name
+	end
+	return name
+end
+
+--[[
+	毎秒コインが多い順に並べたアワっこの番号の一覧。
+	冷蔵庫には、この先頭から枠の数だけが自動で入る。
+	@param data プレイヤーデータ
+	@return data.pets の番号の配列（強い順）
+]]
+function Rules.sortedPetIndexes(data: Data): { number }
+	local indexes = {}
+	for i in data.pets do
+		table.insert(indexes, i)
+	end
+	table.sort(indexes, function(a, b)
+		local ca, cb = Rules.petCps(data.pets[a]), Rules.petCps(data.pets[b])
+		if ca == cb then
+			return a < b
+		end
+		return ca > cb
+	end)
+	return indexes
+end
+
+--[[
+	冷蔵庫に入っているアワっこ（強い順に枠の数まで）。
+	@param data プレイヤーデータ
+	@return アワっこの配列
+]]
+function Rules.fridge(data: Data): { Pet }
+	local result = {}
+	for _, index in Rules.sortedPetIndexes(data) do
+		if #result >= data.slots then
+			break
+		end
+		table.insert(result, data.pets[index])
+	end
+	return result
+end
+
+--[[
+	冷蔵庫のアワっこから入る毎秒コインの合計。
+	@param data プレイヤーデータ
+	@return 毎秒コイン
+]]
+function Rules.coinsPerSecond(data: Data): number
+	local total = 0
+	for _, pet in Rules.fridge(data) do
+		total += Rules.petCps(pet)
+	end
+	return total
+end
+
+--[[
+	アワっこを手持ちに加える。上限を超えたら一番弱い子を売ってコインにする。
+	@param data プレイヤーデータ（書き換える）
+	@param pet 加えるアワっこ
+	@return 売れたコイン（売らなかったら0）
+]]
+function Rules.addPet(data: Data, pet: Pet): number
+	table.insert(data.pets, pet)
+	if #data.pets <= Config.MaxPets then
+		return 0
+	end
+	local order = Rules.sortedPetIndexes(data)
+	local weakest = order[#order]
+	local price = Rules.petCps(data.pets[weakest]) * Config.SellSeconds
+	table.remove(data.pets, weakest)
+	data.coins += price
+	return price
+end
+
+--[[
+	戻ってきたときの「おかえりボーナス」。
+	@param data プレイヤーデータ（lastSeen と冷蔵庫を使う）
+	@param now 今の時刻（os.time()）
+	@return もらえるコインと、計算に使った秒数
+]]
+function Rules.offlineBonus(data: Data, now: number): (number, number)
+	if data.lastSeen <= 0 or now <= data.lastSeen then
+		return 0, 0
+	end
+	local seconds = math.min(now - data.lastSeen, Config.OfflineMaxSeconds)
+	return math.floor(Rules.coinsPerSecond(data) * seconds * Config.OfflineRate), seconds
+end
+
+-- 強化の種類
+export type UpgradeKind = "power" | "bottle" | "flavor" | "boost" | "slot"
+
+--[[
+	次の強化の価格を調べる。
+	@param data プレイヤーデータ
+	@param kind 強化の種類
+	@return 価格。これ以上強化できなければ nil
+]]
+function Rules.upgradeCost(data: Data, kind: string): number?
+	if kind == "power" then
+		return if data.powerLevel < Config.MaxPowerLevel then Config.powerCost(data.powerLevel) else nil
+	elseif kind == "bottle" then
+		local next = Config.Bottles[data.bottle + 1]
+		return if next then next.cost else nil
+	elseif kind == "flavor" then
+		local next = Config.Flavors[data.flavor + 1]
+		return if next then next.cost else nil
+	elseif kind == "boost" then
+		return Config.BoostCosts[data.boostLevel]
+	elseif kind == "slot" then
+		return if data.slots < Config.MaxSlots then Config.slotCost(data.slots) else nil
+	end
+	return nil
+end
+
+--[[
+	強化を買う。コインが足りなければ何も変えない。
+	@param data プレイヤーデータ（書き換える）
+	@param kind 強化の種類
+	@return 買えたら true、だめなら false と理由
+]]
+function Rules.buyUpgrade(data: Data, kind: string): (boolean, string?)
+	local cost = Rules.upgradeCost(data, kind)
+	if cost == nil then
+		return false, "これ以上は強化できません"
+	end
+	if data.coins < cost then
+		return false, "コインが足りません"
+	end
+	data.coins -= cost
+	if kind == "power" then
+		data.powerLevel += 1
+	elseif kind == "bottle" then
+		data.bottle += 1
+	elseif kind == "flavor" then
+		data.flavor += 1
+	elseif kind == "boost" then
+		data.boostLevel += 1
+	elseif kind == "slot" then
+		data.slots += 1
+	end
+	return true, nil
+end
+
+return Rules
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="14">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="ModuleScript" referent="15">
+      <Properties>
+        <string name="Name">Economy</string>
+        <string name="Source"><![CDATA[--!strict
+-- 冷蔵庫のアワっこから毎秒コインを渡すモジュール。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Economy = {}
+
+--[[
+	1秒ごとに、全員へ毎秒コインを渡すループを始める。サーバー起動時に1回だけ呼ぶ。
+]]
+function Economy.start()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, player in Players:GetPlayers() do
+				local data = PlayerData.get(player)
+				if data then
+					data.coins += Rules.coinsPerSecond(data)
+					PlayerData.sync(player)
+				end
+			end
+		end
+	end)
+end
+
+return Economy
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="16">
+      <Properties>
+        <string name="Name">FizzTime</string>
+        <string name="Source"><![CDATA[--!strict
+-- ゴールデンフィズタイム（定期イベント）。一定時間ごとに始まり、その間は変異が出やすくなる。
+-- 状態は workspace の属性 "FizzTime" と "FizzEndsAt" でサーバーとクライアントに伝える。
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = ReplicatedStorage.Remotes
+
+local FizzTime = {}
+
+--[[
+	フィズタイムを始めて、時間が来たら終わらせる。
+	@param duration 続ける秒数
+]]
+function FizzTime.trigger(duration: number)
+	workspace:SetAttribute("FizzTime", true)
+	workspace:SetAttribute("FizzEndsAt", workspace:GetServerTimeNow() + duration)
+	Remotes.Notify:FireAllClients("ゴールデンフィズタイム！ 変異が2倍出やすいよ")
+	task.delay(duration, function()
+		-- 途中で延長されていたら（課金で再発動など）まだ終わらせない
+		local endsAt = workspace:GetAttribute("FizzEndsAt")
+		if typeof(endsAt) ~= "number" or endsAt <= workspace:GetServerTimeNow() + 0.5 then
+			workspace:SetAttribute("FizzTime", false)
+		end
+	end)
+end
+
+--[[
+	定期的にフィズタイムを起こすループを始める。サーバー起動時に1回だけ呼ぶ。
+]]
+function FizzTime.start()
+	workspace:SetAttribute("FizzTime", false)
+	task.spawn(function()
+		while true do
+			task.wait(Config.FizzInterval)
+			FizzTime.trigger(Config.FizzDuration)
+		end
+	end)
+end
+
+return FizzTime
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="17">
+      <Properties>
+        <string name="Name">LaunchService</string>
+        <string name="Source"><![CDATA[--!strict
+-- 振る → 発射 → 追いシュワ → 着地 → アワっこ獲得 を、すべてサーバーで判定するモジュール。
+-- クライアントから来るのは「振り始めた」「離した」「泡をタップした」の3つだけで、
+-- 高さや抽選の結果はクライアントに決めさせない（チート対策）。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Remotes = ReplicatedStorage.Remotes
+
+local LATENCY = 0.35 -- 通信の遅れとして認める秒数
+local BOTTLE_RISE = 400 -- ボトルが実際に上がるスタッド数（見た目用。本当の高さは数字で見せる）
+local BOOST_GRACE = 0.5 -- 着地の直前の追いシュワも受け付ける余裕（秒）
+
+local LaunchService = {}
+
+type Shake = { t0: number, bustAt: number }
+type Flight = {
+	base: number,
+	boosts: number,
+	maxBoosts: number,
+	launchedAt: number,
+	busted: boolean,
+	perfect: boolean,
+	bottle: BasePart?,
+}
+type LogEntry = { t: number, player: Player }
+
+local rng = Random.new()
+local shaking: { [Player]: Shake } = {}
+local flights: { [Player]: Flight } = {}
+local launchLog: { LogEntry } = {}
+
+--[[
+	ゴールデンフィズタイム中かどうか。FizzTime モジュールが workspace の属性で知らせる。
+	@return フィズタイム中なら true
+]]
+local function isFizzTime(): boolean
+	return workspace:GetAttribute("FizzTime") == true
+end
+
+--[[
+	自分の発射の前後 KanpaiWindow 秒以内に打った「ほかの人」の数を数える。
+	@param player 自分
+	@param launchedAt 自分の発射時刻（os.clock）
+	@return 人数
+]]
+local function countKanpai(player: Player, launchedAt: number): number
+	local seen: { [Player]: boolean } = {}
+	local count = 0
+	for _, entry in launchLog do
+		if entry.player ~= player and not seen[entry.player] and math.abs(entry.t - launchedAt) <= Config.KanpaiWindow then
+			seen[entry.player] = true
+			count += 1
+		end
+	end
+	return count
+end
+
+--[[
+	古い発射記録を捨てる。カンパイ判定に使うのは直近の記録だけなので、ためこまない。
+	@param now 今の時刻（os.clock）
+]]
+local function pruneLog(now: number)
+	for i = #launchLog, 1, -1 do
+		if now - launchLog[i].t > Config.FlightTime + Config.KanpaiWindow * 2 then
+			table.remove(launchLog, i)
+		end
+	end
+end
+
+--[[
+	打ち上げるボトルの見た目を作り、上に飛ばす。ほかのプレイヤーにも見える。
+	@param player 打ち上げた人
+	@param busted 暴発かどうか（色を変える）
+	@return ボトルの Part。キャラクターがいなければ nil
+]]
+local function spawnBottle(player: Player, busted: boolean): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	local bottle = Instance.new("Part")
+	bottle.Name = player.Name .. "_Bottle"
+	bottle.Shape = Enum.PartType.Cylinder
+	bottle.Size = Vector3.new(4, 2, 2)
+	bottle.Color = if busted then Color3.fromRGB(255, 120, 80) else Color3.fromRGB(120, 210, 255)
+	bottle.Material = Enum.Material.Glass
+	bottle.Transparency = 0.2
+	bottle.Anchored = true
+	bottle.CanCollide = false
+	bottle.CanQuery = false
+	-- 円柱は横向きなので、立てるために Z 軸で90度回す
+	local start = CFrame.new(root.Position + root.CFrame.LookVector * 5 + Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	bottle.CFrame = start
+
+	local trail = Instance.new("ParticleEmitter")
+	trail.Name = "Fizz"
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 230, 255))
+	trail.Size = NumberSequence.new(0.6, 0)
+	trail.Lifetime = NumberRange.new(0.6, 1.2)
+	trail.Rate = 60
+	trail.Speed = NumberRange.new(6, 12)
+	trail.SpreadAngle = Vector2.new(25, 25)
+	trail.EmissionDirection = Enum.NormalId.Left -- 横倒しの円柱の「下」方向
+	trail.Parent = bottle
+
+	bottle.Parent = workspace
+	local rise = TweenService:Create(
+		bottle,
+		TweenInfo.new(Config.FlightTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ CFrame = start + Vector3.new(0, BOTTLE_RISE, 0) }
+	)
+	rise:Play()
+	return bottle
+end
+
+--[[
+	着地：最終的な高さを決め、アワっこを抽選して渡す。
+	@param player プレイヤー
+	@param flight そのプレイヤーの飛行の記録
+]]
+local function land(player: Player, flight: Flight)
+	if flights[player] ~= flight then
+		return -- すでに処理済み、または抜けた
+	end
+	flights[player] = nil
+	if flight.bottle then
+		flight.bottle:Destroy()
+	end
+	local data = PlayerData.get(player)
+	if not data or not player.Parent then
+		return
+	end
+
+	local others = countKanpai(player, flight.launchedAt)
+	local height = Rules.finalHeight(flight.base, flight.boosts, others)
+	local layerIndex = Rules.layerFor(height)
+	local luck = Config.Layers[layerIndex].luck * Config.Flavors[data.flavor].luck
+	local mutationMult = if isFizzTime() then Config.FizzMutationMult else 1
+
+	local pet: Rules.Pet = {
+		layer = layerIndex,
+		rarity = Rules.rollRarity(luck, rng),
+		mutation = Rules.rollMutation(mutationMult, rng),
+	}
+	local sold = Rules.addPet(data, pet)
+	local isRecord = height > data.bestHeight
+	data.bestHeight = math.max(data.bestHeight, height)
+	data.launches += 1
+
+	PlayerData.sync(player)
+	PlayerData.sendFridge(player)
+	Remotes.Landed:FireClient(player, {
+		height = height,
+		layer = layerIndex,
+		petName = Rules.petName(pet),
+		rarity = pet.rarity,
+		mutation = pet.mutation,
+		cps = Rules.petCps(pet),
+		boosts = flight.boosts,
+		kanpai = others,
+		busted = flight.busted,
+		perfect = flight.perfect,
+		record = isRecord,
+		sold = sold,
+	})
+end
+
+--[[
+	発射：ゲージ量から最初の高さを計算し、飛行を始める。
+	@param player プレイヤー
+	@param p ゲージ量（0〜1）
+	@param busted 暴発かどうか
+]]
+local function launch(player: Player, p: number, busted: boolean)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local now = os.clock()
+	pruneLog(now)
+	table.insert(launchLog, { t = now, player = player })
+
+	local flight: Flight = {
+		base = Rules.launchHeight(data, p, busted),
+		boosts = 0,
+		maxBoosts = data.boostLevel,
+		launchedAt = now,
+		busted = busted,
+		perfect = Rules.isPerfect(p, busted),
+		bottle = spawnBottle(player, busted),
+	}
+	flights[player] = flight
+	Remotes.Launched:FireClient(player, {
+		base = flight.base,
+		busted = busted,
+		perfect = flight.perfect,
+		maxBoosts = flight.maxBoosts,
+		bottle = flight.bottle,
+	})
+	task.delay(Config.FlightTime, land, player, flight)
+end
+
+--[[
+	振り始めの合図を受け取る。暴発するゲージ量をここで決め、時間が来たら暴発させる。
+	@param player プレイヤー
+]]
+local function onShakeStart(player: Player)
+	if shaking[player] or flights[player] or not PlayerData.get(player) then
+		return
+	end
+	local shake: Shake = { t0 = os.clock(), bustAt = Rules.rollBustAt(rng) }
+	shaking[player] = shake
+	-- 暴発の時刻を過ぎても離していなければ暴発（通信の遅れ分だけ待ってあげる）
+	task.delay(shake.bustAt * Config.FillTime + LATENCY, function()
+		if shaking[player] == shake then
+			shaking[player] = nil
+			launch(player, shake.bustAt, true)
+		end
+	end)
+end
+
+--[[
+	離した合図を受け取って発射する。
+	クライアントが申告する「押していた秒数」は、サーバーの経過時間から通信の遅れ分までしか信じない。
+	@param player プレイヤー
+	@param heldSeconds クライアントが測った、押していた秒数
+]]
+local function onShakeRelease(player: Player, heldSeconds: unknown)
+	local shake = shaking[player]
+	if not shake or typeof(heldSeconds) ~= "number" or heldSeconds ~= heldSeconds then
+		return
+	end
+	shaking[player] = nil
+	local elapsed = os.clock() - shake.t0
+	local held = math.clamp(heldSeconds :: number, math.max(elapsed - LATENCY, 0), elapsed)
+	local p = math.min(held / Config.FillTime, 1)
+	if p >= shake.bustAt then
+		launch(player, shake.bustAt, true)
+	else
+		launch(player, p, false)
+	end
+end
+
+--[[
+	追いシュワ（飛行中の泡タップ）を数える。回数の上限と飛行中かどうかだけを確かめる。
+	@param player プレイヤー
+]]
+local function onBoost(player: Player)
+	local flight = flights[player]
+	if not flight then
+		return
+	end
+	local elapsed = os.clock() - flight.launchedAt
+	if flight.boosts < flight.maxBoosts and elapsed <= Config.FlightTime + BOOST_GRACE then
+		flight.boosts += 1
+	end
+end
+
+--[[
+	リモートイベントをつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function LaunchService.start()
+	Remotes.ShakeStart.OnServerEvent:Connect(onShakeStart)
+	Remotes.ShakeRelease.OnServerEvent:Connect(onShakeRelease)
+	Remotes.Boost.OnServerEvent:Connect(onBoost)
+	Players.PlayerRemoving:Connect(function(player)
+		shaking[player] = nil
+		local flight = flights[player]
+		if flight and flight.bottle then
+			flight.bottle:Destroy()
+		end
+		flights[player] = nil
+	end)
+end
+
+return LaunchService
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="18">
+      <Properties>
+        <string name="Name">Main</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--!strict
+-- サーバーの入口。各モジュールを決まった順番で起動する。
+
+local PlayerData = require(script.Parent.PlayerData)
+local LaunchService = require(script.Parent.LaunchService)
+local Economy = require(script.Parent.Economy)
+local Shop = require(script.Parent.Shop)
+local FizzTime = require(script.Parent.FizzTime)
+local World = require(script.Parent.World)
+
+World.build()
+LaunchService.start()
+Shop.start()
+Economy.start()
+FizzTime.start()
+PlayerData.start() -- 最後に読み込みを始める（ほかの準備ができてからプレイヤーを受け入れる）
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="19">
+      <Properties>
+        <string name="Name">PlayerData</string>
+        <string name="Source"><![CDATA[--!strict
+-- プレイヤーデータの読み込み・保存と、画面（属性・leaderstats）への反映を担当するモジュール。
+-- データの中身を変えたあとは必ず PlayerData.sync を呼び、表示を最新にする。
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Remotes = ReplicatedStorage.Remotes
+
+local STORE_NAME = "SodaRocket_v1"
+local AUTOSAVE_SECONDS = 300
+local RETRIES = 3
+local BEST_STAT = "最高到達"
+local COINS_STAT = "コイン"
+
+local PlayerData = {}
+
+local store: DataStore? = nil
+local cache: { [Player]: Rules.Data } = {}
+local loadFailed: { [Player]: boolean } = {}
+
+--[[
+	DataStore を用意する。Studio で API が無効なときは保存なしで動かす（テスト用）。
+	@return DataStore。使えなければ nil
+]]
+local function getStore(): DataStore?
+	if store then
+		return store
+	end
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+		return result
+	end
+	warn("[PlayerData] DataStore が使えません。保存なしで動かします:", result)
+	return nil
+end
+
+--[[
+	失敗したら少し待って数回やり直す。DataStore の一時的なエラーに備える。
+	@param fn 実行する関数
+	@return 成功したか、結果またはエラー
+]]
+local function retry(fn: () -> any): (boolean, any)
+	local ok, result = false, nil
+	for attempt = 1, RETRIES do
+		ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		task.wait(attempt)
+	end
+	return false, result
+end
+
+--[[
+	プレイヤーのデータを返す。読み込みがまだなら nil。
+	@param player プレイヤー
+	@return データ
+]]
+function PlayerData.get(player: Player): Rules.Data?
+	return cache[player]
+end
+
+--[[
+	データの中身を、プレイヤーの属性・leaderstats・冷蔵庫の一覧に反映する。
+	クライアントの画面はこれを見て表示を更新する。
+	@param player プレイヤー
+]]
+function PlayerData.sync(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	local cps = Rules.coinsPerSecond(data)
+	player:SetAttribute("Coins", data.coins)
+	player:SetAttribute("Cps", cps)
+	player:SetAttribute("BestHeight", data.bestHeight)
+	player:SetAttribute("PowerLevel", data.powerLevel)
+	player:SetAttribute("Bottle", data.bottle)
+	player:SetAttribute("Flavor", data.flavor)
+	player:SetAttribute("BoostLevel", data.boostLevel)
+	player:SetAttribute("Slots", data.slots)
+	player:SetAttribute("PetCount", #data.pets)
+
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		local best = stats:FindFirstChild(BEST_STAT) :: StringValue?
+		local coins = stats:FindFirstChild(COINS_STAT) :: StringValue?
+		if best then
+			best.Value = Format.height(data.bestHeight)
+		end
+		if coins then
+			coins.Value = Format.number(data.coins)
+		end
+	end
+end
+
+--[[
+	冷蔵庫の中身をクライアントへ送る。アワっこが増えたときだけ呼ぶ（毎秒は送らない）。
+	@param player プレイヤー
+]]
+function PlayerData.sendFridge(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	local list = {}
+	for _, pet in Rules.fridge(data) do
+		table.insert(list, {
+			name = Rules.petName(pet),
+			rarity = pet.rarity,
+			cps = Rules.petCps(pet),
+		})
+	end
+	Remotes.FridgeUpdated:FireClient(player, list)
+end
+
+--[[
+	leaderstats（プレイヤー一覧に出る数字）を作る。
+	@param player プレイヤー
+]]
+local function createLeaderstats(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local best = Instance.new("StringValue")
+	best.Name = BEST_STAT
+	best.Parent = stats
+	local coins = Instance.new("StringValue")
+	coins.Name = COINS_STAT
+	coins.Parent = stats
+	stats.Parent = player
+end
+
+--[[
+	参加したプレイヤーのデータを読み込み、おかえりボーナスを渡す。
+	@param player プレイヤー
+]]
+local function load(player: Player)
+	local ds = getStore()
+	local saved = nil
+	if ds then
+		local ok, result = retry(function()
+			return ds:GetAsync("u_" .. player.UserId)
+		end)
+		if not ok then
+			-- 読めないまま始めると、空のデータで上書き保存してしまう。保存を止めて知らせる。
+			loadFailed[player] = true
+			warn("[PlayerData] 読み込みに失敗:", result)
+			player:Kick("データを読み込めませんでした。少し待ってから、もう一度入ってください。")
+			return
+		end
+		saved = result
+	end
+	if not player.Parent then
+		return -- 読み込み中に抜けた
+	end
+
+	local data = Rules.normalize(saved)
+	cache[player] = data
+	createLeaderstats(player)
+
+	local bonus, seconds = Rules.offlineBonus(data, os.time())
+	if bonus > 0 then
+		data.coins += bonus
+		local minutes = math.floor(seconds / 60)
+		Remotes.Notify:FireClient(player, string.format("おかえり！ %d分のあいだに %s コイン たまっていたよ", minutes, Format.number(bonus)))
+	end
+	PlayerData.sync(player)
+	PlayerData.sendFridge(player)
+	player:SetAttribute("Loaded", true)
+end
+
+--[[
+	プレイヤーのデータを保存する。
+	@param player プレイヤー
+]]
+local function save(player: Player)
+	local data = cache[player]
+	local ds = getStore()
+	if not data or not ds or loadFailed[player] then
+		return
+	end
+	data.lastSeen = os.time()
+	local ok, err = retry(function()
+		ds:SetAsync("u_" .. player.UserId, data)
+		return true
+	end)
+	if not ok then
+		warn("[PlayerData] 保存に失敗:", err)
+	end
+end
+
+--[[
+	参加・退出・サーバー終了・自動保存のイベントをつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function PlayerData.start()
+	Players.PlayerAdded:Connect(load)
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		save(player)
+		cache[player] = nil
+		loadFailed[player] = nil
+	end)
+
+	game:BindToClose(function()
+		local threads = {}
+		for _, player in Players:GetPlayers() do
+			table.insert(threads, task.spawn(save, player))
+		end
+		-- 保存が終わるまで少し待つ（BindToClose は最大30秒まで待ってくれる）
+		local deadline = os.clock() + 25
+		while os.clock() < deadline do
+			local running = false
+			for _, thread in threads do
+				if coroutine.status(thread) ~= "dead" then
+					running = true
+				end
+			end
+			if not running then
+				break
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_SECONDS)
+			for _, player in Players:GetPlayers() do
+				task.spawn(save, player)
+			end
+		end
+	end)
+end
+
+return PlayerData
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="20">
+      <Properties>
+        <string name="Name">Shop</string>
+        <string name="Source"><![CDATA[--!strict
+-- 強化ショップ。価格の確認とコインの引き算は必ずサーバーで行う。
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Remotes = ReplicatedStorage.Remotes
+
+local Shop = {}
+
+local KINDS = { power = true, bottle = true, flavor = true, boost = true, slot = true }
+
+--[[
+	クライアントからの購入リクエストを処理する。
+	@param player 買う人
+	@param kind 強化の種類（"power" など）
+	@return 買えたか、だめならその理由
+]]
+local function onBuy(player: Player, kind: unknown): (boolean, string?)
+	if typeof(kind) ~= "string" or not KINDS[kind :: string] then
+		return false, "その強化はありません"
+	end
+	local data = PlayerData.get(player)
+	if not data then
+		return false, "データの読み込み中です"
+	end
+	local ok, reason = Rules.buyUpgrade(data, kind :: string)
+	if ok then
+		PlayerData.sync(player)
+		if kind == "slot" then
+			PlayerData.sendFridge(player)
+		end
+	end
+	return ok, reason
+end
+
+--[[
+	購入用の RemoteFunction をつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function Shop.start()
+	Remotes.BuyUpgrade.OnServerInvoke = onBuy
+end
+
+return Shop
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="21">
+      <Properties>
+        <string name="Name">World</string>
+        <string name="Source"><![CDATA[--!strict
+-- 公園のマップ（地面・発射広場・看板）を作るモジュール。
+-- Studio で手作業で作り直したくなったら、World.build の呼び出しを消して自由に作ってよい。
+
+local Lighting = game:GetService("Lighting")
+
+local World = {}
+
+--[[
+	部品を1つ作るための小さな関数。
+	@param props 設定するプロパティ
+	@return 作った Part
+]]
+local function part(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+--[[
+	看板を作る。文字は SurfaceGui で表示する。
+	@param parent 置き場所
+	@param position 位置
+	@param text 書く文字
+]]
+local function sign(parent: Instance, position: Vector3, text: string)
+	local board = part({
+		Name = "Sign",
+		Size = Vector3.new(24, 8, 1),
+		Position = position,
+		Color = Color3.fromRGB(255, 250, 235),
+		Parent = parent,
+	})
+	local gui = Instance.new("SurfaceGui")
+	-- スポーン地点（+Z 側）から見える面に文字を出す
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Color3.fromRGB(40, 90, 160)
+	label.Parent = gui
+end
+
+--[[
+	マップを作る。すでにあれば作らない（Studio で作ったマップを優先する）。
+]]
+function World.build()
+	if workspace:FindFirstChild("Park") then
+		return
+	end
+	local park = Instance.new("Model")
+	park.Name = "Park"
+
+	part({
+		Name = "Ground",
+		Size = Vector3.new(400, 2, 400),
+		Position = Vector3.new(0, -1, 0),
+		Color = Color3.fromRGB(110, 190, 90),
+		Material = Enum.Material.Grass,
+		Parent = park,
+	})
+	-- 発射広場（みんなで同時に打つとカンパイコンボになる場所）
+	part({
+		Name = "LaunchPlaza",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 70, 70),
+		CFrame = CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(150, 220, 255),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = park,
+	})
+	sign(park, Vector3.new(0, 10, -40), "シュワッと発射！ソーダロケット")
+	sign(park, Vector3.new(-30, 10, -30), "みんなで3秒以内に打つと カンパイ！")
+
+	local spawnLocation = Instance.new("SpawnLocation")
+	spawnLocation.Anchored = true
+	spawnLocation.Size = Vector3.new(8, 1, 8)
+	spawnLocation.Position = Vector3.new(0, 0.6, 20)
+	spawnLocation.Transparency = 1
+	spawnLocation.CanCollide = false
+	spawnLocation.Neutral = true
+	spawnLocation.Duration = 0
+	spawnLocation.Parent = park
+
+	park.Parent = workspace
+
+	Lighting.ClockTime = 14
+	Lighting.Brightness = 2
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Density = 0.25
+		atmosphere.Color = Color3.fromRGB(200, 230, 255)
+		atmosphere.Parent = Lighting
+	end
+end
+
+return World
+]]></string>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="22">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="23">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="24">
+        <Properties>
+          <string name="Name">Main</string>
+          <string name="Source"><![CDATA[--!strict
+-- クライアントの入口。入力（長押し・泡タップ・購入）を受け取り、演出と表示を担当する。
+-- 勝ち負けに関わる計算はしない。サーバーから届いた結果を見せるだけにする。
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local Ui = require(script.Parent.Ui)
+local Remotes = ReplicatedStorage.Remotes
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local refs = Ui.build()
+
+-- 状態
+local holding = false
+local startedAt = 0
+local flying = false
+local cameraConnection: RBXScriptConnection? = nil
+
+-- 空の色を戻すための元の値
+local baseClockTime = Lighting.ClockTime
+local tint = Instance.new("ColorCorrectionEffect")
+tint.Name = "AreaTint"
+tint.Parent = Lighting
+
+---------------------------------------------------------------------------
+-- 表示の更新
+---------------------------------------------------------------------------
+
+--[[
+	上の数字（コイン・毎秒コイン・最高到達）を属性から読み直して表示する。
+]]
+local function refreshStats()
+	refs.coins.Text = "コイン " .. Format.number(player:GetAttribute("Coins") :: number? or 0)
+	refs.cps.Text = "+" .. Format.number(player:GetAttribute("Cps") :: number? or 0) .. " / 秒"
+	refs.best.Text = "最高 " .. Format.height(player:GetAttribute("BestHeight") :: number? or 0)
+end
+
+--[[
+	今のデータの形を、属性から組み立てる（ショップの価格計算に使う。表示専用）。
+	@return 価格計算に必要な項目だけを持つデータ
+]]
+local function dataFromAttributes(): Rules.Data
+	local data = Rules.newData()
+	data.coins = player:GetAttribute("Coins") :: number? or 0
+	data.powerLevel = player:GetAttribute("PowerLevel") :: number? or 0
+	data.bottle = player:GetAttribute("Bottle") :: number? or 1
+	data.flavor = player:GetAttribute("Flavor") :: number? or 1
+	data.boostLevel = player:GetAttribute("BoostLevel") :: number? or 1
+	data.slots = player:GetAttribute("Slots") :: number? or Config.StartSlots
+	return data
+end
+
+--[[
+	ショップの各行（今の強さ・次の価格・買えるかどうか）を更新する。
+]]
+local function refreshShop()
+	local data = dataFromAttributes()
+	local infos = {
+		power = string.format("Lv %d  振る力 %s", data.powerLevel, Format.number(Config.power(data.powerLevel))),
+		bottle = string.format("%s ×%s", Config.Bottles[data.bottle].name, tostring(Config.Bottles[data.bottle].mult)),
+		flavor = string.format("%s 運×%s", Config.Flavors[data.flavor].name, tostring(Config.Flavors[data.flavor].luck)),
+		boost = string.format("%d回 / 1回の飛行", data.boostLevel),
+		slot = string.format("%d枠", data.slots),
+	}
+	for kind, row in refs.shopRows do
+		row.info.Text = infos[kind] or ""
+		local cost = Rules.upgradeCost(data, kind)
+		if cost == nil then
+			row.buy.Text = "最大"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		else
+			row.buy.Text = Format.number(cost)
+			row.buy.BackgroundColor3 = if data.coins >= cost then Color3.fromRGB(80, 190, 110) else Color3.fromRGB(190, 120, 120)
+		end
+	end
+end
+
+--[[
+	冷蔵庫の一覧を描き直す。
+	@param list サーバーから届いた冷蔵庫の中身（強い順）
+]]
+local function renderFridge(list: { { name: string, rarity: number, cps: number } })
+	for _, child in refs.fridgeList:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for i, pet in list do
+		local rarity = Config.Rarities[pet.rarity]
+		local row = Instance.new("Frame")
+		row.LayoutOrder = i
+		row.Size = UDim2.new(1, -8, 0, 40)
+		row.BackgroundColor3 = rarity.color
+		row.BackgroundTransparency = 0.55
+		row.Parent = refs.fridgeList
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = row
+		Ui.label({ Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -12, 0, 20), Text = pet.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		Ui.label({ Position = UDim2.fromOffset(6, 22), Size = UDim2.new(1, -12, 0, 16), Text = rarity.name .. "  +" .. Format.number(pet.cps) .. "/秒", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(70, 80, 100), Parent = row })
+	end
+	local slots = player:GetAttribute("Slots") :: number? or Config.StartSlots
+	refs.fridgeTitle.Text = string.format("冷蔵庫 %d/%d", #list, slots)
+end
+
+--[[
+	フィズタイムの表示を、workspace の属性に合わせて出したり消したりする。
+]]
+local function refreshFizz()
+	refs.fizzBanner.Visible = workspace:GetAttribute("FizzTime") == true
+end
+
+---------------------------------------------------------------------------
+-- 空の演出
+---------------------------------------------------------------------------
+
+--[[
+	到達したエリアに合わせて空の時間帯と色味を変える。
+	@param index エリア番号
+]]
+local function applyArea(index: number)
+	local layer = Config.Layers[index]
+	TweenService:Create(Lighting, TweenInfo.new(0.6), { ClockTime = layer.clockTime }):Play()
+	TweenService:Create(tint, TweenInfo.new(0.6), { TintColor = layer.tint }):Play()
+end
+
+--[[
+	空を地上の状態に戻す。
+]]
+local function resetSky()
+	TweenService:Create(Lighting, TweenInfo.new(1), { ClockTime = baseClockTime }):Play()
+	TweenService:Create(tint, TweenInfo.new(1), { TintColor = Color3.new(1, 1, 1) }):Play()
+end
+
+---------------------------------------------------------------------------
+-- 追いシュワの泡
+---------------------------------------------------------------------------
+
+--[[
+	画面のどこかに泡を出す。タップしたらサーバーに知らせる。少しすると消える。
+	@param onTap タップされたときに呼ぶ関数
+]]
+local function spawnBubble(onTap: () -> ())
+	local bubble = Ui.button({
+		Name = "Bubble",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.25 + math.random() * 0.5, 0.3 + math.random() * 0.35),
+		Size = UDim2.fromOffset(92, 92),
+		Text = "シュワ!",
+		BackgroundColor3 = Color3.fromRGB(140, 220, 255),
+		ZIndex = 5,
+		Parent = refs.bubbleLayer,
+	})
+	local corner = bubble:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner.CornerRadius = UDim.new(1, 0) -- まんまるにする
+	end
+	local used = false
+	bubble.Activated:Connect(function()
+		if used then
+			return
+		end
+		used = true
+		onTap()
+		bubble.Text = "+15%"
+		TweenService:Create(bubble, TweenInfo.new(0.3), { BackgroundTransparency = 1, TextTransparency = 1, Size = UDim2.fromOffset(140, 140) }):Play()
+		task.delay(0.3, function()
+			bubble:Destroy()
+		end)
+	end)
+	task.delay(0.9, function()
+		if not used and bubble.Parent then
+			bubble:Destroy()
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- 打ち上げ
+---------------------------------------------------------------------------
+
+--[[
+	カメラをボトルに追従させる。
+	@param bottle 追いかける Part（無ければ何もしない）
+]]
+local function followBottle(bottle: BasePart?)
+	if not bottle then
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	cameraConnection = RunService.RenderStepped:Connect(function()
+		if not bottle.Parent then
+			return
+		end
+		local target = bottle.Position
+		camera.CFrame = CFrame.lookAt(target + Vector3.new(18, -10, 18), target + Vector3.new(0, 4, 0))
+	end)
+end
+
+--[[
+	カメラをいつものキャラクター追従に戻す。
+]]
+local function releaseCamera()
+	if cameraConnection then
+		cameraConnection:Disconnect()
+		cameraConnection = nil
+	end
+	camera.CameraType = Enum.CameraType.Custom
+end
+
+--[[
+	打ち上げ中の演出をする。高さの数字は「最初ゆっくり、最後に一気に」増やす（対数で補間）。
+	@param info サーバーからの発射情報
+]]
+local function playFlight(info: { base: number, busted: boolean, perfect: boolean, maxBoosts: number, bottle: BasePart? })
+	flying = true
+	refs.shakeButton.Text = "飛んでる！"
+	refs.shakeButton.AutoButtonColor = false
+	refs.altitude.Visible = true
+	refs.areaBanner.Visible = false
+	if info.busted then
+		Ui.toast(refs, "ブシャッ！ 暴発！（高さ30%）", Color3.fromRGB(255, 120, 80))
+	elseif info.perfect then
+		Ui.toast(refs, "シュワ最高！ 高さ×1.3", Color3.fromRGB(255, 190, 40))
+	end
+	followBottle(info.bottle)
+
+	local boosts = 0
+	local function onTap()
+		boosts += 1
+		Remotes.Boost:FireServer()
+	end
+	-- 泡は飛行時間の中に均等に出す
+	for i = 1, info.maxBoosts do
+		task.delay(Config.FlightTime * i / (info.maxBoosts + 1) - 0.3, spawnBubble, onTap)
+	end
+
+	local started = os.clock()
+	local currentArea = 1
+	while flying do
+		local t = math.clamp((os.clock() - started) / Config.FlightTime, 0, 1)
+		local target = info.base * (1 + Config.BoostBonus * boosts)
+		local shown = math.max(target, 1) ^ t
+		refs.altitude.Text = Format.height(shown)
+		local area = Rules.layerFor(shown)
+		if area > currentArea then
+			currentArea = area
+			applyArea(area)
+			refs.areaBanner.Text = Config.Layers[area].name .. " に到達！"
+			refs.areaBanner.Visible = true
+		end
+		if t >= 1 then
+			break
+		end
+		RunService.RenderStepped:Wait()
+	end
+end
+
+--[[
+	着地の結果カードを出す。
+	@param result サーバーからの着地情報
+]]
+local function showResult(result: { [string]: any })
+	local card = refs.resultCard
+	for _, child in card:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local rarity = Config.Rarities[result.rarity :: number]
+	card.BackgroundColor3 = rarity.color
+	Ui.label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 30), Text = Format.height(result.height) .. "  " .. Config.Layers[result.layer :: number].name, ZIndex = 7, Parent = card })
+	Ui.label({ Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -24, 0, 56), Text = result.petName, ZIndex = 7, Parent = card })
+	Ui.label({ Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 28), Text = rarity.name .. "  +" .. Format.number(result.cps) .. "/秒", ZIndex = 7, Parent = card })
+	local notes = {}
+	if result.record then
+		table.insert(notes, "最高記録！")
+	end
+	if result.boosts > 0 then
+		table.insert(notes, "追いシュワ×" .. result.boosts)
+	end
+	if result.kanpai > 0 then
+		table.insert(notes, "カンパイ×" .. (result.kanpai + 1) .. "人")
+	end
+	if result.sold > 0 then
+		table.insert(notes, "いっぱいなので1匹売却 +" .. Format.number(result.sold))
+	end
+	Ui.label({ Position = UDim2.fromOffset(12, 144), Size = UDim2.new(1, -24, 0, 26), Text = table.concat(notes, "  "), TextColor3 = Color3.fromRGB(70, 60, 30), ZIndex = 7, Parent = card })
+	card.Visible = true
+	Ui.pop(card)
+	task.delay(2.6, function()
+		card.Visible = false
+	end)
+end
+
+---------------------------------------------------------------------------
+-- 入力
+---------------------------------------------------------------------------
+
+refs.shakeButton.MouseButton1Down:Connect(function()
+	if holding or flying or player:GetAttribute("Loaded") ~= true then
+		return
+	end
+	holding = true
+	startedAt = os.clock()
+	refs.shakeButton.Text = "ガマン…！"
+	Remotes.ShakeStart:FireServer()
+end)
+
+-- 指がボタンの外に出ても「離した」を拾えるよう、画面全体の入力を見る
+UserInputService.InputEnded:Connect(function(input)
+	local kind = input.UserInputType
+	if holding and (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch) then
+		holding = false
+		Remotes.ShakeRelease:FireServer(os.clock() - startedAt)
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	local p = if holding then math.min((os.clock() - startedAt) / Config.FillTime, 1) else 0
+	refs.meterFill.Size = UDim2.fromScale(1, p)
+	-- 危ないゾーンに入ったら、ボトルが震えているようにボタンを揺らす
+	if holding and p > Config.DangerStart then
+		refs.shakeButton.Rotation = math.sin(os.clock() * 60) * 6 * p
+	else
+		refs.shakeButton.Rotation = 0
+	end
+	if refs.fizzBanner.Visible then
+		local endsAt = workspace:GetAttribute("FizzEndsAt")
+		local left = if typeof(endsAt) == "number" then math.max(0, math.floor(endsAt - workspace:GetServerTimeNow())) else 0
+		refs.fizzBanner.Text = string.format("ゴールデンフィズタイム 残り %d秒（変異2倍）", left)
+	end
+end)
+
+refs.shopToggle.Activated:Connect(function()
+	refs.shopPanel.Visible = not refs.shopPanel.Visible
+end)
+
+for kind, row in refs.shopRows do
+	row.buy.Activated:Connect(function()
+		Ui.pop(row.buy)
+		local ok, reason = Remotes.BuyUpgrade:InvokeServer(kind)
+		if not ok then
+			Ui.toast(refs, reason or "買えませんでした", Color3.fromRGB(200, 100, 100))
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- サーバーからの知らせ
+---------------------------------------------------------------------------
+
+Remotes.Launched.OnClientEvent:Connect(function(info)
+	holding = false
+	task.spawn(playFlight, info)
+end)
+
+Remotes.Landed.OnClientEvent:Connect(function(result)
+	flying = false
+	releaseCamera()
+	refs.altitude.Visible = false
+	refs.areaBanner.Visible = false
+	refs.shakeButton.Text = "長押しで ふる！"
+	refs.shakeButton.AutoButtonColor = true
+	for _, child in refs.bubbleLayer:GetChildren() do
+		child:Destroy()
+	end
+	showResult(result)
+	task.delay(2.6, resetSky)
+end)
+
+Remotes.FridgeUpdated.OnClientEvent:Connect(renderFridge)
+
+Remotes.Notify.OnClientEvent:Connect(function(text: string)
+	Ui.toast(refs, text)
+end)
+
+for _, name in { "Coins", "Cps", "BestHeight" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshStats)
+end
+for _, name in { "Coins", "PowerLevel", "Bottle", "Flavor", "BoostLevel", "Slots" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshShop)
+end
+workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
+
+refreshStats()
+refreshShop()
+refreshFizz()
+Ui.toast(refs, "ボタンを長押しして、黄色いところで離そう！")
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="25">
+        <Properties>
+          <string name="Name">Ui</string>
+          <string name="Source"><![CDATA[--!strict
+-- 画面（ScreenGui）をコードで組み立てるモジュール。
+-- ボタンの位置や色を変えたいときはここだけを直す。見た目の部品は小さな関数にまとめて使い回す。
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local Ui = {}
+
+local FONT = Enum.Font.FredokaOne
+local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Color3.fromRGB(30, 50, 80)
+local SODA = Color3.fromRGB(70, 170, 255)
+local PANEL = Color3.fromRGB(255, 255, 255)
+
+--[[
+	角丸の枠を付ける。
+	@param parent 付ける先
+	@param radius 角の丸さ（ピクセル）
+]]
+local function round(parent: GuiObject, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+--[[
+	文字のラベルを作る。
+	@param props 設定するプロパティ
+	@return TextLabel
+]]
+local function label(props: { [string]: any }): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextColor3 = INK
+	l.TextScaled = true
+	for key, value in props do
+		(l :: any)[key] = value
+	end
+	return l
+end
+
+--[[
+	ボタンを作る。
+	@param props 設定するプロパティ
+	@return TextButton
+]]
+local function button(props: { [string]: any }): TextButton
+	local b = Instance.new("TextButton")
+	b.Font = FONT
+	b.TextColor3 = WHITE
+	b.TextScaled = true
+	b.AutoButtonColor = true
+	b.BackgroundColor3 = SODA
+	for key, value in props do
+		(b :: any)[key] = value
+	end
+	round(b, 12)
+	return b
+end
+
+--[[
+	白い角丸のパネルを作る。
+	@param props 設定するプロパティ
+	@return Frame
+]]
+local function panel(props: { [string]: any }): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundColor3 = PANEL
+	f.BackgroundTransparency = 0.1
+	for key, value in props do
+		(f :: any)[key] = value
+	end
+	round(f, 14)
+	return f
+end
+
+export type Refs = {
+	gui: ScreenGui,
+	coins: TextLabel,
+	cps: TextLabel,
+	best: TextLabel,
+	shakeButton: TextButton,
+	meter: Frame,
+	meterFill: Frame,
+	altitude: TextLabel,
+	areaBanner: TextLabel,
+	fizzBanner: TextLabel,
+	fridgeList: ScrollingFrame,
+	fridgeTitle: TextLabel,
+	shopRows: { [string]: { info: TextLabel, buy: TextButton } },
+	shopPanel: Frame,
+	shopToggle: TextButton,
+	bubbleLayer: Frame,
+	resultCard: Frame,
+	toastHolder: Frame,
+}
+
+--[[
+	ゲージの中に、危険ゾーンと「シュワ最高！」ゾーンの目印を描く。
+	ゲージは下から上へ伸びるので、p の位置は「下から p の割合」になる。
+	@param meter ゲージの外枠
+]]
+local function drawMeterZones(meter: Frame)
+	local danger = Instance.new("Frame")
+	danger.Name = "Danger"
+	danger.BorderSizePixel = 0
+	danger.BackgroundColor3 = Color3.fromRGB(255, 140, 90)
+	danger.BackgroundTransparency = 0.5
+	danger.AnchorPoint = Vector2.new(0, 1)
+	danger.Position = UDim2.fromScale(0, 1 - Config.DangerStart)
+	danger.Size = UDim2.fromScale(1, 1 - Config.DangerStart)
+	danger.ZIndex = 1
+	danger.Parent = meter
+
+	local perfect = Instance.new("Frame")
+	perfect.Name = "Perfect"
+	perfect.BorderSizePixel = 0
+	perfect.BackgroundColor3 = Color3.fromRGB(255, 215, 60)
+	perfect.AnchorPoint = Vector2.new(0, 1)
+	perfect.Position = UDim2.fromScale(0, 1 - Config.PerfectMin)
+	perfect.Size = UDim2.fromScale(1, Config.PerfectMax - Config.PerfectMin)
+	perfect.ZIndex = 1
+	perfect.Parent = meter
+end
+
+--[[
+	画面全体を作って、あとで使う部品の参照を返す。
+	@return 部品の参照
+]]
+function Ui.build(): Refs
+	local player = Players.LocalPlayer
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SodaRocketGui"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	-- スマホでも見やすいように、画面の高さに合わせて全体を縮める
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local camera = workspace.CurrentCamera
+	local function rescale()
+		scale.Scale = math.clamp(camera.ViewportSize.Y / 720, 0.6, 1.2)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	rescale()
+
+	-- 上：コイン・毎秒コイン・最高到達
+	local top = panel({ Name = "Top", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(460, 64), Parent = gui })
+	local coins = label({ Name = "Coins", Position = UDim2.fromOffset(12, 4), Size = UDim2.fromOffset(200, 34), Text = "0", TextXAlignment = Enum.TextXAlignment.Left, Parent = top })
+	local cps = label({ Name = "Cps", Position = UDim2.fromOffset(12, 38), Size = UDim2.fromOffset(200, 20), Text = "+0 / 秒", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(60, 140, 60), Parent = top })
+	local best = label({ Name = "Best", Position = UDim2.fromOffset(220, 10), Size = UDim2.fromOffset(228, 44), Text = "最高 0 m", TextXAlignment = Enum.TextXAlignment.Right, Parent = top })
+
+	-- 下中央：ふるボタンとゲージ
+	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しで ふる！", Parent = gui })
+	local meter = panel({ Name = "Meter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 126, 1, -24), Size = UDim2.fromOffset(36, 200), BackgroundColor3 = Color3.fromRGB(220, 235, 250), ClipsDescendants = true, Parent = gui })
+	drawMeterZones(meter)
+	local meterFill = Instance.new("Frame")
+	meterFill.Name = "Fill"
+	meterFill.BorderSizePixel = 0
+	meterFill.AnchorPoint = Vector2.new(0, 1)
+	meterFill.Position = UDim2.fromScale(0, 1)
+	meterFill.Size = UDim2.fromScale(1, 0)
+	meterFill.BackgroundColor3 = SODA
+	meterFill.BackgroundTransparency = 0.2
+	meterFill.ZIndex = 2
+	meterFill.Parent = meter
+
+	-- 中央：打ち上げ中の高さと、エリア到達の表示
+	local altitude = label({ Name = "Altitude", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(500, 70), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.2, Visible = false, Parent = gui })
+	local areaBanner = label({ Name = "AreaBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 165), Size = UDim2.fromOffset(500, 44), Text = "", TextColor3 = Color3.fromRGB(255, 240, 120), TextStrokeTransparency = 0.2, Visible = false, Parent = gui })
+	local fizzBanner = label({ Name = "FizzBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(460, 26), Text = "", TextColor3 = Color3.fromRGB(255, 200, 40), TextStrokeTransparency = 0.3, Visible = false, Parent = gui })
+
+	-- 右：冷蔵庫
+	local fridge = panel({ Name = "Fridge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(230, 320), Parent = gui })
+	local fridgeTitle = label({ Name = "Title", Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 28), Text = "冷蔵庫 0/4", Parent = fridge })
+	local fridgeList = Instance.new("ScrollingFrame")
+	fridgeList.Name = "List"
+	fridgeList.BackgroundTransparency = 1
+	fridgeList.BorderSizePixel = 0
+	fridgeList.Position = UDim2.fromOffset(8, 40)
+	fridgeList.Size = UDim2.new(1, -16, 1, -48)
+	fridgeList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	fridgeList.CanvasSize = UDim2.new()
+	fridgeList.ScrollBarThickness = 6
+	fridgeList.Parent = fridge
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.Padding = UDim.new(0, 4)
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Parent = fridgeList
+
+	-- 左：強化ショップ（開閉できる）
+	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(120, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
+	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Parent = gui })
+	local shopLayout = Instance.new("UIListLayout")
+	shopLayout.Padding = UDim.new(0, 6)
+	shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	shopLayout.Parent = shopPanel
+	local shopPadding = Instance.new("UIPadding")
+	shopPadding.PaddingTop = UDim.new(0, 8)
+	shopPadding.PaddingLeft = UDim.new(0, 8)
+	shopPadding.PaddingRight = UDim.new(0, 8)
+	shopPadding.Parent = shopPanel
+
+	local shopRows = {}
+	local order = { { "power", "腕トレ" }, { "bottle", "ボトル" }, { "flavor", "フレーバー" }, { "boost", "追いシュワ" }, { "slot", "冷蔵庫の枠" } }
+	for i, entry in order do
+		local kind, title = entry[1], entry[2]
+		local row = Instance.new("Frame")
+		row.Name = kind
+		row.LayoutOrder = i
+		row.BackgroundColor3 = Color3.fromRGB(235, 245, 255)
+		row.Size = UDim2.new(1, 0, 0, 66)
+		row.Parent = shopPanel
+		round(row, 10)
+		label({ Name = "Title", Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(150, 26), Text = title, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		local info = label({ Name = "Info", Position = UDim2.fromOffset(8, 32), Size = UDim2.fromOffset(160, 26), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(90, 110, 140), Parent = row })
+		local buy = button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(108, 48), Text = "", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = row })
+		shopRows[kind] = { info = info, buy = buy }
+	end
+
+	-- 追いシュワの泡を出す層（画面全体）
+	local bubbleLayer = Instance.new("Frame")
+	bubbleLayer.Name = "Bubbles"
+	bubbleLayer.BackgroundTransparency = 1
+	bubbleLayer.Size = UDim2.fromScale(1, 1)
+	bubbleLayer.ZIndex = 5
+	bubbleLayer.Parent = gui
+
+	-- 着地の結果カード
+	local resultCard = panel({ Name = "Result", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(380, 210), Visible = false, ZIndex = 6, Parent = gui })
+
+	-- お知らせ（下から順に積む）
+	local toastHolder = Instance.new("Frame")
+	toastHolder.Name = "Toasts"
+	toastHolder.BackgroundTransparency = 1
+	toastHolder.AnchorPoint = Vector2.new(0.5, 1)
+	toastHolder.Position = UDim2.new(0.5, 0, 1, -130)
+	toastHolder.Size = UDim2.fromOffset(520, 200)
+	toastHolder.ZIndex = 7
+	toastHolder.Parent = gui
+	local toastLayout = Instance.new("UIListLayout")
+	toastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	toastLayout.Padding = UDim.new(0, 6)
+	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	toastLayout.Parent = toastHolder
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	return {
+		gui = gui,
+		coins = coins,
+		cps = cps,
+		best = best,
+		shakeButton = shakeButton,
+		meter = meter,
+		meterFill = meterFill,
+		altitude = altitude,
+		areaBanner = areaBanner,
+		fizzBanner = fizzBanner,
+		fridgeList = fridgeList,
+		fridgeTitle = fridgeTitle,
+		shopRows = shopRows,
+		shopPanel = shopPanel,
+		shopToggle = shopToggle,
+		bubbleLayer = bubbleLayer,
+		resultCard = resultCard,
+		toastHolder = toastHolder,
+	}
+end
+
+local toastCount = 0
+
+--[[
+	画面の下に短いお知らせを出し、数秒で消す。
+	@param refs Ui.build の戻り値
+	@param text 表示する文字
+	@param color 背景の色（省略すると水色）
+]]
+function Ui.toast(refs: Refs, text: string, color: Color3?)
+	toastCount += 1
+	local t = panel({ Name = "Toast", LayoutOrder = toastCount, Size = UDim2.fromOffset(500, 40), BackgroundColor3 = color or Color3.fromRGB(70, 170, 255), BackgroundTransparency = 0.05, ZIndex = 7, Parent = refs.toastHolder })
+	label({ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), Text = text, TextColor3 = WHITE, ZIndex = 8, Parent = t })
+	task.delay(3, function()
+		local fade = TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
+		fade:Play()
+		fade.Completed:Wait()
+		t:Destroy()
+	end)
+end
+
+-- pop する前の本来の大きさ。連打で縮んだまま戻らないよう、最初の大きさを覚えておく
+local popBaseSizes: { [GuiObject]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+
+--[[
+	ボタンを押したときに、ぷにっと縮んで戻るアニメーション。
+	@param target 動かす部品
+]]
+function Ui.pop(target: GuiObject)
+	local size = popBaseSizes[target] or target.Size
+	popBaseSizes[target] = size
+	local small = UDim2.new(size.X.Scale * 0.9, size.X.Offset * 0.9, size.Y.Scale * 0.9, size.Y.Offset * 0.9)
+	target.Size = small
+	TweenService:Create(target, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = size }):Play()
+end
+
+Ui.label = label
+Ui.button = button
+Ui.panel = panel
+
+return Ui
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

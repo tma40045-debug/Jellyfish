@@ -1,0 +1,46 @@
+{
+  "name": "SodaRocket",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "ShakeStart": {
+          "$className": "RemoteEvent"
+        },
+        "ShakeRelease": {
+          "$className": "RemoteEvent"
+        },
+        "Boost": {
+          "$className": "RemoteEvent"
+        },
+        "Launched": {
+          "$className": "RemoteEvent"
+        },
+        "Landed": {
+          "$className": "RemoteEvent"
+        },
+        "FridgeUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "Notify": {
+          "$className": "RemoteEvent"
+        },
+        "BuyUpgrade": {
+          "$className": "RemoteFunction"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
+    }
+  }
+}
