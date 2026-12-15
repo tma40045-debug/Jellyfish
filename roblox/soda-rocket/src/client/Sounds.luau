@@ -52,13 +52,17 @@ end
 --[[
 	効果音を1回鳴らす。同じ音が重なっても途切れないよう、複製して鳴らす。
 	@param name 音の名前
+	@param pitch 音の高さの倍率（省略すると設定どおり）。ゲージがたまるほど高くする、などに使う
 ]]
-function Sounds.play(name: string)
+function Sounds.play(name: string, pitch: number?)
 	local sound = get(name)
 	if not sound then
 		return
 	end
 	local copy = sound:Clone()
+	if pitch then
+		copy.PlaybackSpeed = sound.PlaybackSpeed * pitch
+	end
 	copy.Parent = SoundService
 	copy:Play()
 	copy.Ended:Once(function()

@@ -18,6 +18,7 @@ local Format = require(Shared:WaitForChild("Format"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 for _, name in {
 	"ShakeStart",
@@ -38,6 +39,13 @@ end
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local refs = Ui.build()
+Effects.init()
+
+local GOLD = Color3.fromRGB(255, 215, 60)
+local SODA = Color3.fromRGB(70, 170, 255)
+local DANGER = Color3.fromRGB(255, 140, 90)
+local lastTick = 0 -- 振っている間の「カチカチ」音を最後に鳴らした時刻
+local lastCoins: number? = nil -- コインが増えた分を「+16」と浮かべるための、前回のコイン
 
 -- 状態
 local holding = false
@@ -60,7 +68,13 @@ tint.Parent = Lighting
 	上の数字（コイン・毎秒コイン・最高到達）を属性から読み直して表示する。
 ]]
 local function refreshStats()
-	refs.coins.Text = "コイン " .. Format.number(player:GetAttribute("Coins") :: number? or 0)
+	local coins = player:GetAttribute("Coins") :: number? or 0
+	-- 増えたぶんを「+16」のように浮かび上がらせて、お金が入ってくる気持ちよさを見せる
+	if lastCoins and coins > lastCoins then
+		Effects.floatText("+" .. Format.number(coins - lastCoins), Color3.fromRGB(120, 230, 120), refs.coins)
+	end
+	lastCoins = coins
+	refs.coins.Text = "コイン " .. Format.number(coins)
 	refs.cps.Text = "+" .. Format.number(player:GetAttribute("Cps") :: number? or 0) .. " / 秒"
 	refs.best.Text = "最高 " .. Format.height(player:GetAttribute("BestHeight") :: number? or 0)
 end
@@ -379,7 +393,7 @@ local function followBottle(bottle: BasePart?)
 			return
 		end
 		local target = bottle.Position
-		camera.CFrame = CFrame.lookAt(target + Vector3.new(18, -10, 18), target + Vector3.new(0, 4, 0))
+		camera.CFrame = CFrame.lookAt(target + Vector3.new(18, -10, 18), target + Vector3.new(0, 4, 0)) + Effects.shakeOffset()
 	end)
 end
 
@@ -405,19 +419,37 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 	refs.altitude.Visible = true
 	refs.areaBanner.Visible = false
 	Sounds.play("launch")
+	Effects.speedLines(true)
+	Effects.fovKick(18)
+	local bottlePos = if info.bottle then info.bottle.Position else nil
 	if info.busted then
 		Sounds.play("bust")
-		Ui.toast(refs, "ブシャッ！ 暴発！（高さ30%）", Color3.fromRGB(255, 120, 80))
+		Effects.banner("ブシャッ!! 暴発!", DANGER)
+		Effects.flash(DANGER, 0.45)
+		Effects.shake(1.4, 0.6)
+		if bottlePos then
+			Effects.burstAt(bottlePos, DANGER, 90)
+		end
 	elseif info.perfect then
 		Sounds.play("perfect")
-		Ui.toast(refs, "シュワ最高！ 高さ×1.3", Color3.fromRGB(255, 190, 40))
+		Effects.banner("シュワ最高!!", GOLD)
+		Effects.flash(Color3.new(1, 1, 1), 0.6)
+		Effects.shake(0.9, 0.5)
+		if bottlePos then
+			Effects.burstAt(bottlePos, Color3.fromRGB(150, 220, 255), 80)
+		end
+	else
+		Effects.banner("発射!!", Color3.fromRGB(120, 210, 255))
+		Effects.shake(0.5, 0.35)
 	end
 	followBottle(info.bottle)
 
 	local boosts = 0
 	local function onTap()
 		boosts += 1
-		Sounds.play("boost")
+		Sounds.play("boost", 1 + boosts * 0.1)
+		Effects.fovKick(10)
+		Effects.shake(0.35, 0.25)
 		Remotes.Boost:FireServer()
 	end
 	-- 泡は飛行時間の中に均等に出す
@@ -437,8 +469,10 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 			currentArea = area
 			applyArea(area)
 			Sounds.play("area")
-			refs.areaBanner.Text = Config.Layers[area].name .. " に到達！"
-			refs.areaBanner.Visible = true
+			-- エリアに入るたびに、でっかいテロップと、そのエリアの景色を目の前に飛ばす
+			Effects.banner(Config.Layers[area].name .. " 到達!", Config.Layers[area].tint, "sub", 1)
+			Effects.flash(Config.Layers[area].tint, 0.25)
+			Effects.skyProps(area, if info.bottle and info.bottle.Parent then info.bottle.Position else camera.CFrame.Position)
 		end
 		if t >= 1 then
 			break
@@ -477,6 +511,40 @@ local function showResult(result: { [string]: any })
 	end
 	if best.rarity >= 4 then
 		Sounds.play("rare")
+	end
+	-- レア度が高いほど派手にする（光の粒 → 紙吹雪 → テロップと光の柱 → フラッシュ）
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local rarityColor = Config.Rarities[best.rarity].color
+	if root then
+		Effects.burstAt(root.Position, rarityColor, 30 + best.rarity * 15)
+	end
+	if best.rarity >= 3 then
+		Effects.confetti(15 + best.rarity * 15)
+	end
+	if best.rarity >= 4 then
+		Effects.banner(Config.Rarities[best.rarity].name .. " 出現!!", rarityColor, "main", 1.6)
+		Effects.shake(0.6 + (best.rarity - 4) * 0.4, 0.5)
+		if root then
+			Effects.beam(root.Position, rarityColor)
+		end
+	end
+	if best.rarity >= 5 then
+		Effects.flash(rarityColor, 0.5)
+	end
+	-- 2つ目のテロップは、いちばん大事なものを1つだけ出す（カンパイ > 変異 > 最高記録）
+	local mutated = nil
+	for _, pet in pets do
+		if pet.mutation > 0 then
+			mutated = pet
+		end
+	end
+	if result.kanpai > 0 then
+		Effects.banner("カンパイ!! ×" .. (result.kanpai + 1) .. "人", Color3.fromRGB(255, 200, 90), "sub", 1.4)
+	elseif mutated then
+		Effects.banner(Config.Mutations[mutated.mutation].name .. " 変異!!", Color3.fromRGB(255, 240, 150), "sub", 1.4)
+	elseif result.record then
+		Effects.banner("最高記録!!", Color3.new(1, 1, 1), "sub", 1.2)
 	end
 	local notes = {}
 	if result.record then
@@ -538,6 +606,21 @@ RunService.RenderStepped:Connect(function()
 		autoStartedAt = nil
 	end
 	refs.meterFill.Size = UDim2.fromScale(1, p)
+	-- 黄色いゾーンに入ったら、ゲージを光らせて「今だ!」を出す
+	local inPerfect = p >= Config.PerfectMin and p <= Config.PerfectMax
+	refs.meterStroke.Transparency = if inPerfect then 0 else 1
+	refs.meterFill.BackgroundColor3 = if inPerfect then GOLD elseif p > Config.DangerStart then DANGER else SODA
+	refs.nowLabel.Visible = holding and inPerfect
+	if holding then
+		-- 振っている間は「カチカチ」がだんだん高くなり、画面も少しずつ揺れる
+		if os.clock() - lastTick > 0.12 then
+			lastTick = os.clock()
+			Sounds.play("shake", 0.8 + p)
+		end
+		if p > 0.5 then
+			Effects.shake(0.05 + p * 0.15, 0.1)
+		end
+	end
 	-- 危ないゾーンに入ったら、ボトルが震えているようにボタンを揺らす
 	if holding and p > Config.DangerStart then
 		refs.shakeButton.Rotation = math.sin(os.clock() * 60) * 6 * p
@@ -577,6 +660,10 @@ refs.rebirthButton.Activated:Connect(function()
 	local ok, reason = Remotes.Rebirth:InvokeServer()
 	if ok then
 		Sounds.play("rebirth")
+		Effects.banner("転生!!", Color3.fromRGB(200, 140, 255), "main", 1.8)
+		Effects.flash(Color3.fromRGB(200, 140, 255), 0.6)
+		Effects.confetti(120)
+		Effects.shake(1, 0.6)
 	else
 		Ui.toast(refs, reason or "転生できませんでした", Color3.fromRGB(200, 100, 100))
 	end
@@ -630,6 +717,7 @@ for kind, row in refs.shopRows do
 		local ok, reason = Remotes.BuyUpgrade:InvokeServer(kind)
 		if ok then
 			Sounds.play("buy")
+			Effects.floatText("UP!", GOLD, row.buy)
 		else
 			Ui.toast(refs, reason or "買えませんでした", Color3.fromRGB(200, 100, 100))
 		end
@@ -647,6 +735,7 @@ end)
 
 Remotes.Landed.OnClientEvent:Connect(function(result)
 	flying = false
+	Effects.speedLines(false)
 	releaseCamera()
 	refs.altitude.Visible = false
 	refs.areaBanner.Visible = false
@@ -706,6 +795,7 @@ TextChatService.OnIncomingMessage = function(message: TextChatMessage)
 	return props
 end
 
+Effects.pulse(refs.shakeButton, 0.05)
 refreshStats()
 refreshShop()
 refreshFizz()

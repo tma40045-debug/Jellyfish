@@ -175,6 +175,10 @@ local function land(player: Player, flight: Flight)
 			mutation = Rules.rollMutation(mutationMult, rng),
 		}
 		sold += Rules.addPet(data, pet)
+		-- レジェンド以上は、サーバーの全員にお知らせする（みんなの「自分も欲しい！」を引き出す）
+		if pet.rarity >= 5 then
+			Remotes.Notify:FireAllClients(string.format("%s さんが %s「%s」をゲット！", player.DisplayName, Config.Rarities[pet.rarity].name, Rules.petName(pet)))
+		end
 		table.insert(pets, {
 			name = Rules.petName(pet),
 			rarity = pet.rarity,

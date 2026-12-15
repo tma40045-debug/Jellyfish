@@ -22,3 +22,5 @@ globals:
   task: { any: true }
   typeof: { any: true }
   warn: { any: true }
+  NumberSequenceKeypoint: { any: true }
+  ColorSequenceKeypoint: { any: true }

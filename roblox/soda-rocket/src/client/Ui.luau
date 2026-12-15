@@ -86,6 +86,8 @@ export type Refs = {
 	best: TextLabel,
 	shakeButton: TextButton,
 	meter: Frame,
+	meterStroke: UIStroke,
+	nowLabel: TextLabel,
 	meterFill: Frame,
 	altitude: TextLabel,
 	areaBanner: TextLabel,
@@ -172,6 +174,15 @@ function Ui.build(): Refs
 	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しで ふる！", Parent = gui })
 	local meter = panel({ Name = "Meter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 126, 1, -24), Size = UDim2.fromOffset(36, 200), BackgroundColor3 = Color3.fromRGB(220, 235, 250), ClipsDescendants = true, Parent = gui })
 	drawMeterZones(meter)
+	-- 黄色いゾーンに入ったときに光らせる枠（ふだんは見えない）
+	local meterStroke = Instance.new("UIStroke")
+	meterStroke.Thickness = 4
+	meterStroke.Color = Color3.fromRGB(255, 215, 60)
+	meterStroke.Transparency = 1
+	meterStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	meterStroke.Parent = meter
+	-- 黄色いゾーンのあいだだけ出す「今だ!」
+	local nowLabel = label({ Name = "Now", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 168, 1, -180), Size = UDim2.fromOffset(120, 44), Text = "今だ!", TextColor3 = Color3.fromRGB(255, 215, 60), TextStrokeTransparency = 0, Visible = false, Parent = gui })
 	local meterFill = Instance.new("Frame")
 	meterFill.Name = "Fill"
 	meterFill.BorderSizePixel = 0
@@ -184,7 +195,7 @@ function Ui.build(): Refs
 	meterFill.Parent = meter
 
 	-- 中央：打ち上げ中の高さと、エリア到達の表示
-	local altitude = label({ Name = "Altitude", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(500, 70), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.2, Visible = false, Parent = gui })
+	local altitude = label({ Name = "Altitude", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(560, 96), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0, Visible = false, Parent = gui })
 	local areaBanner = label({ Name = "AreaBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 165), Size = UDim2.fromOffset(500, 44), Text = "", TextColor3 = Color3.fromRGB(255, 240, 120), TextStrokeTransparency = 0.2, Visible = false, Parent = gui })
 	local fizzBanner = label({ Name = "FizzBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(460, 26), Text = "", TextColor3 = Color3.fromRGB(255, 200, 40), TextStrokeTransparency = 0.3, Visible = false, Parent = gui })
 
@@ -370,6 +381,8 @@ function Ui.build(): Refs
 		best = best,
 		shakeButton = shakeButton,
 		meter = meter,
+		meterStroke = meterStroke,
+		nowLabel = nowLabel,
 		meterFill = meterFill,
 		altitude = altitude,
 		areaBanner = areaBanner,
