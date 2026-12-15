@@ -4236,6 +4236,7 @@ refreshStats()
 refreshShop()
 refreshRebirth()
 refreshStore()
+Sounds.preload()
 Sounds.startMusic()
 refreshFizz()
 Ui.toast(refs, "ボタンを長押しして、黄色いところで離そう！")
@@ -4253,6 +4254,7 @@ Ui.toast(refs, "ボタンを長押しして、黄色いところで離そう！"
 
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Sounds = {}
 
@@ -4452,6 +4454,39 @@ end
 ]]
 function Sounds.startMusic()
 	Sounds.setMood("lobby")
+end
+
+--[[
+	効果音と BGM を全部先に読み込んでおく（最初の1回目から遅れずに鳴らすため）。
+	読み込めなかった音は、出力（Output）に「[効果音] 読み込めない」と赤字で出す。
+	IDの間違いや、作者の設定でこのゲームでは使えない音を見つけるのに使う。
+]]
+function Sounds.preload()
+	task.spawn(function()
+		local list: { Instance } = {}
+		local names: { [string]: string } = {}
+		for name, info in SOUND_IDS do
+			local sound = get(name)
+			if sound then
+				table.insert(list, sound)
+				names[info.id] = name
+			end
+		end
+		for name, info in MUSIC do
+			if info.id ~= "" then
+				table.insert(list, trackFor(info.id))
+				names[info.id] = "BGM " .. name
+			end
+		end
+		local failed = 0
+		ContentProvider:PreloadAsync(list, function(assetId: string, status: Enum.AssetFetchStatus)
+			if status ~= Enum.AssetFetchStatus.Success then
+				failed += 1
+				warn(string.format("[効果音] 読み込めない: %s (%s) %s", names[assetId] or "?", assetId, tostring(status)))
+			end
+		end)
+		print(string.format("[効果音] 読み込みチェック完了：%d個中 %d個が読み込めませんでした", #list, failed))
+	end)
 end
 
 return Sounds
