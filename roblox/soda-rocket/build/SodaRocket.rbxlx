@@ -4259,15 +4259,15 @@ local Sounds = {}
 -- 音の名前 → 音のID と、音量・高さ
 local SOUND_IDS: { [string]: { id: string, volume: number, pitch: number } } = {
 	shake = { id = "rbxasset://sounds/clickfast.wav", volume = 0.4, pitch = 1.4 }, -- 振っている間
-	launch = { id = "rbxasset://sounds/swoosh.wav", volume = 0.8, pitch = 0.8 }, -- 発射
-	bust = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 1, pitch = 0.6 }, -- 暴発
-	perfect = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.8, pitch = 1.5 }, -- シュワ最高
-	boost = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, pitch = 1.2 }, -- 追いシュワ
-	area = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5, pitch = 0.9 }, -- エリア到達
+	launch = { id = "rbxassetid://12222084", volume = 0.8, pitch = 1 }, -- 発射
+	bust = { id = "rbxassetid://112797079504478", volume = 0.8, pitch = 1 }, -- 暴発
+	perfect = { id = "rbxassetid://114672007947933", volume = 0.8, pitch = 1 }, -- シュワ最高
+	boost = { id = "rbxassetid://132673746791429", volume = 0.8, pitch = 1 }, -- 追いシュワ
+	area = { id = "rbxassetid://3269957051", volume = 0.8, pitch = 1 }, -- エリア到達
 	land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, pitch = 1.2 }, -- 着地
-	rare = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 1, pitch = 0.7 }, -- エピック以上が出た
-	buy = { id = "rbxasset://sounds/button.wav", volume = 0.6, pitch = 1 }, -- 購入
-	rebirth = { id = "rbxasset://sounds/swoosh.wav", volume = 1, pitch = 0.5 }, -- 転生
+	rare = { id = "rbxassetid://127039883737564", volume = 0.8, pitch = 1 }, -- エピック以上が出た
+	buy = { id = "rbxassetid://80977935658780", volume = 0.8, pitch = 1 }, -- 購入
+	rebirth = { id = "rbxassetid://132381858621446", volume = 0.8, pitch = 1 }, -- 転生
 }
 
 -- BGM。場面ごとに曲を切り替える。ツールボックスで選んだ曲のIDを "rbxassetid://数字" で入れる。
