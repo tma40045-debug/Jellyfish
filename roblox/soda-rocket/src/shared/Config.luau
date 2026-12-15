@@ -131,12 +131,12 @@ Config.CrownUpgrades = {
 -- Robux の商品。id は Creator Hub で作ったゲームパス・開発者製品の ID に書き換える（0 のままだと売り場に「準備中」と出る）。
 -- price は表示用の目安。実際の価格は Creator Hub で決めた値が使われる。
 Config.GamePasses = {
-	{ key = "vip", name = "VIP", desc = "名前の上にVIPマーク、金色のボトル", price = 99, id = 0 },
-	{ key = "fridge4", name = "冷蔵庫+4", desc = "冷蔵庫の枠がずっと4つ増える", price = 149, id = 0 },
-	{ key = "autoShake", name = "オートシェイク", desc = "自動で振って発射（最高ボーナスはなし）", price = 199, id = 0 },
-	{ key = "coins2x", name = "コイン2倍", desc = "毎秒コインがずっと2倍", price = 299, id = 0 },
-	{ key = "lucky", name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 0 },
-	{ key = "double", name = "ダブル発射", desc = "1回でアワっこが2匹出る", price = 399, id = 0 },
+	{ key = "vip", name = "VIP", desc = "名前の上にVIPマーク、金色のボトル", price = 99, id = 2123762402 },
+	{ key = "fridge4", name = "冷蔵庫+4", desc = "冷蔵庫の枠がずっと4つ増える", price = 149, id = 2123782497 },
+	{ key = "autoShake", name = "オートシェイク", desc = "自動で振って発射（最高ボーナスはなし）", price = 199, id = 2120450066 },
+	{ key = "coins2x", name = "コイン2倍", desc = "毎秒コインがずっと2倍", price = 299, id = 2123838461 },
+	{ key = "lucky", name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 2122429929 },
+	{ key = "double", name = "ダブル発射", desc = "1回でアワっこが2匹出る", price = 399, id = 2120318134 },
 }
 
 Config.Products = {
