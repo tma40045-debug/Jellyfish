@@ -3589,7 +3589,8 @@ function Ui.build(): Refs
 	scale.Parent = gui
 	local camera = workspace.CurrentCamera
 	local function rescale()
-		scale.Scale = math.clamp(camera.ViewportSize.Y / 720, 0.6, 1.2)
+		-- 縦が狭い画面（スマホの横向き・Studio の小さな画面）では、全体をもっと小さくする
+		scale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.35, 1.2)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 	rescale()
@@ -3643,7 +3644,8 @@ function Ui.build(): Refs
 	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
 	local rebirthToggle = button({ Name = "RebirthToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 111, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "転生", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = gui })
 	local storeToggle = button({ Name = "StoreToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 214, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "ショップ", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = gui })
-	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Parent = gui })
+	-- パネルは最初は閉じておき、タブを押したときだけ開く（狭い画面でゲームが隠れないように）
+	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
 	local shopLayout = Instance.new("UIListLayout")
 	shopLayout.Padding = UDim.new(0, 6)
 	shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
