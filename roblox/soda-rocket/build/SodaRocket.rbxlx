@@ -3640,12 +3640,13 @@ function Ui.build(): Refs
 	listLayout.Parent = fridgeList
 
 	-- 左：強化ショップ（開閉できる）
-	-- 左上のタブ：強化 / 転生 / ショップ（Robux）。押すとそのパネルだけが開く
-	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
-	local rebirthToggle = button({ Name = "RebirthToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 111, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "転生", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = gui })
-	local storeToggle = button({ Name = "StoreToggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 214, 0.5, -190), Size = UDim2.fromOffset(94, 44), Text = "ショップ", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = gui })
+	-- 左下のタブ：強化 / 転生 / ショップ（Robux）。押すとそのパネルだけが開く
+	-- 左上は Roblox のメニューボタンと重なるので使わない
+	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -128), Size = UDim2.fromOffset(94, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
+	local rebirthToggle = button({ Name = "RebirthToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -76), Size = UDim2.fromOffset(94, 44), Text = "転生", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = gui })
+	local storeToggle = button({ Name = "StoreToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.fromOffset(94, 44), Text = "ショップ", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = gui })
 	-- パネルは最初は閉じておき、タブを押したときだけ開く（狭い画面でゲームが隠れないように）
-	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
+	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 110, 1, -24), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
 	local shopLayout = Instance.new("UIListLayout")
 	shopLayout.Padding = UDim.new(0, 6)
 	shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -3674,7 +3675,7 @@ function Ui.build(): Refs
 	end
 
 	-- 転生パネル（転生ボタンと王冠ショップ）
-	local rebirthPanel = panel({ Name = "Rebirth", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 30), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
+	local rebirthPanel = panel({ Name = "Rebirth", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 110, 1, -24), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
 	local rebirthInfo = label({ Name = "Info", Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 92), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 16, TextWrapped = true, Parent = rebirthPanel })
 	local rebirthButton = button({ Name = "RebirthButton", Position = UDim2.fromOffset(10, 104), Size = UDim2.new(1, -20, 0, 50), Text = "転生する", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = rebirthPanel })
 	label({ Name = "CrownTitle", Position = UDim2.fromOffset(10, 162), Size = UDim2.new(1, -20, 0, 26), Text = "王冠ショップ（ずっと残る）", Parent = rebirthPanel })
@@ -3695,8 +3696,8 @@ function Ui.build(): Refs
 	-- Robux ショップ（ゲームパスと開発者製品）
 	local storePanel = Instance.new("ScrollingFrame")
 	storePanel.Name = "Store"
-	storePanel.AnchorPoint = Vector2.new(0, 0.5)
-	storePanel.Position = UDim2.new(0, 8, 0.5, 30)
+	storePanel.AnchorPoint = Vector2.new(0, 1)
+	storePanel.Position = UDim2.new(0, 110, 1, -24)
 	storePanel.Size = UDim2.fromOffset(300, 380)
 	storePanel.BackgroundColor3 = PANEL
 	storePanel.BackgroundTransparency = 0.1
