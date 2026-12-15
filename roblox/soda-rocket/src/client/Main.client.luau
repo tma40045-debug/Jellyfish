@@ -11,12 +11,29 @@ local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
-local Format = require(ReplicatedStorage.Shared.Format)
-local Rules = require(ReplicatedStorage.Shared.Rules)
-local Sounds = require(script.Parent.Sounds)
-local Ui = require(script.Parent.Ui)
-local Remotes = ReplicatedStorage.Remotes
+-- クライアントでは、ほかのスクリプトや共有フォルダがまだ届いていないことがあるので、必ず WaitForChild で待ってから使う
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Format = require(Shared:WaitForChild("Format"))
+local Rules = require(Shared:WaitForChild("Rules"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Ui = require(script.Parent:WaitForChild("Ui"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+for _, name in {
+	"ShakeStart",
+	"ShakeRelease",
+	"Boost",
+	"Launched",
+	"Landed",
+	"FridgeUpdated",
+	"Notify",
+	"BuyUpgrade",
+	"SetAuto",
+	"Rebirth",
+	"BuyCrown",
+} do
+	Remotes:WaitForChild(name)
+end
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera

@@ -2,7 +2,7 @@
 -- ゲームのルール（計算と抽選）だけを集めたモジュール。
 -- Roblox のサービスに触らない純粋な関数だけにしているので、サーバーでもテストでも同じように動く。
 
-local Config = require(script.Parent.Config)
+local Config = require(script.Parent:WaitForChild("Config"))
 
 local Rules = {}
 

@@ -33,7 +33,12 @@ local function load(name)
 	script = setmetatable({}, {
 		__index = function(_, key)
 			if key == "Parent" then
-				return setmetatable({}, {
+				-- script.Parent.Config も script.Parent:WaitForChild("Config") も、モジュール名を返す
+				return setmetatable({
+					WaitForChild = function(_, child)
+						return child
+					end,
+				}, {
 					__index = function(_, child)
 						return child
 					end,
