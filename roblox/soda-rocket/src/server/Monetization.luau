@@ -104,10 +104,10 @@ end
 local function checkPasses(player: Player, data: Rules.Data)
 	-- 運に関わる有料アイテムが、このプレイヤーの国で制限されているかを確かめる。
 	-- 確かめられなかったときは、安全のため「制限あり」として扱う。
-	local ok, policy = pcall(function()
+	local policyOk, policy = pcall(function()
 		return PolicyService:GetPolicyInfoForPlayerAsync(player)
 	end)
-	local restricted = not ok or (policy :: any).ArePaidRandomItemsRestricted == true
+	local restricted = not policyOk or (policy :: any).ArePaidRandomItemsRestricted == true
 	player:SetAttribute("PaidRandomRestricted", restricted)
 
 	for _, pass in Config.GamePasses do
