@@ -103,6 +103,7 @@ export type Refs = {
 	crownRows: { [string]: { info: TextLabel, buy: TextButton } },
 	storePanel: ScrollingFrame,
 	storeRows: { [string]: { buy: TextButton, kind: string } },
+	oddsLabel: TextLabel,
 	autoButton: TextButton,
 	status: TextLabel,
 	bubbleLayer: Frame,
@@ -284,6 +285,30 @@ function Ui.build(): Refs
 	storePadding.PaddingLeft = UDim.new(0, 8)
 	storePadding.PaddingRight = UDim.new(0, 14)
 	storePadding.Parent = storePanel
+	-- いちばん上に、アワっこが出る確率（今の運）を表示する
+	local oddsLabel = label({
+		Name = "Odds",
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(235, 245, 255),
+		Text = "",
+		TextScaled = false,
+		TextSize = 13,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = storePanel,
+	})
+	round(oddsLabel, 10)
+	local oddsPadding = Instance.new("UIPadding")
+	oddsPadding.PaddingTop = UDim.new(0, 6)
+	oddsPadding.PaddingBottom = UDim.new(0, 6)
+	oddsPadding.PaddingLeft = UDim.new(0, 8)
+	oddsPadding.PaddingRight = UDim.new(0, 8)
+	oddsPadding.Parent = oddsLabel
+
 	local storeRows = {}
 	local storeOrder = 0
 	for _, group in { { kind = "pass", list = Config.GamePasses }, { kind = "product", list = Config.Products } } do
@@ -362,6 +387,7 @@ function Ui.build(): Refs
 		crownRows = crownRows,
 		storePanel = storePanel,
 		storeRows = storeRows,
+		oddsLabel = oddsLabel,
 		autoButton = autoButton,
 		status = status,
 		bubbleLayer = bubbleLayer,

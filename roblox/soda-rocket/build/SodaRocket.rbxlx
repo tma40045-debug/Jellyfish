@@ -201,21 +201,23 @@ Config.CrownUpgrades = {
 }
 
 -- Robux の商品。id は Creator Hub で作ったゲームパス・開発者製品の ID に書き換える（0 のままだと売り場に「準備中」と出る）。
+-- random = true の商品は、アワっこ抽選の確率を変える（＝「運に関わる有料アイテム」）。
+-- 法律で制限されている国のプレイヤーには売らない（PolicyService の ArePaidRandomItemsRestricted で判定）。
 -- price は表示用の目安。実際の価格は Creator Hub で決めた値が使われる。
 Config.GamePasses = {
 	{ key = "vip", name = "VIP", desc = "名前の上にVIPマーク、金色のボトル", price = 99, id = 2123762402 },
 	{ key = "fridge4", name = "冷蔵庫+4", desc = "冷蔵庫の枠がずっと4つ増える", price = 149, id = 2123782497 },
 	{ key = "autoShake", name = "オートシェイク", desc = "自動で振って発射（最高ボーナスはなし）", price = 199, id = 2120450066 },
 	{ key = "coins2x", name = "コイン2倍", desc = "毎秒コインがずっと2倍", price = 299, id = 2123838461 },
-	{ key = "lucky", name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 2122429929 },
+	{ key = "lucky", random = true, name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 2122429929 },
 	{ key = "double", name = "ダブル発射", desc = "1回でアワっこが2匹出る", price = 399, id = 2120318134 },
 }
 
 Config.Products = {
-	{ key = "starter", name = "スターターパック", desc = "運×2を30分、レア確定1匹、冷蔵庫+1（1回だけ）", price = 79, id = 3746185411 },
+	{ key = "starter", random = true, name = "スターターパック", desc = "運×2を30分、レア確定1匹、冷蔵庫+1（1回だけ）", price = 79, id = 3746185411 },
 	{ key = "bustGuard", name = "暴発ガード×10", desc = "次の10回は運の暴発なし（満タンは暴発）", price = 29, id = 3746185640 },
-	{ key = "luck2", name = "運ブースト（小）", desc = "運×2を15分", price = 39, id = 3746185781 },
-	{ key = "luck5", name = "運ブースト（大）", desc = "運×5を15分", price = 99, id = 3746186029 },
+	{ key = "luck2", random = true, name = "運ブースト（小）", desc = "運×2を15分", price = 39, id = 3746185781 },
+	{ key = "luck5", random = true, name = "運ブースト（大）", desc = "運×5を15分", price = 99, id = 3746186029 },
 	{ key = "coinsSmall", name = "コインパック（小）", desc = "今の毎秒コインの10分ぶん", price = 49, id = 3746186236 },
 	{ key = "coinsLarge", name = "コインパック（大）", desc = "今の毎秒コインの1時間ぶん", price = 199, id = 3746186816 },
 	{ key = "fizz", name = "フィズタイム発動", desc = "サーバー全員に5分間フィズタイム", price = 149, id = 3746187199 },
@@ -1649,6 +1651,7 @@ PlayerData.start() -- 最後に読み込みを始める（ほかの準備がで�
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -1741,6 +1744,14 @@ end
 	@param data プレイヤーデータ
 ]]
 local function checkPasses(player: Player, data: Rules.Data)
+	-- 運に関わる有料アイテムが、このプレイヤーの国で制限されているかを確かめる。
+	-- 確かめられなかったときは、安全のため「制限あり」として扱う。
+	local ok, policy = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	local restricted = not ok or (policy :: any).ArePaidRandomItemsRestricted == true
+	player:SetAttribute("PaidRandomRestricted", restricted)
+
 	for _, pass in Config.GamePasses do
 		if pass.id ~= 0 and not data.passes[pass.key] then
 			local ok, owns = pcall(function()
@@ -2870,6 +2881,10 @@ local function refreshStore()
 		elseif key == "starter" and player:GetAttribute("StarterBought") == true then
 			row.buy.Text = "購入済み"
 			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		elseif offer.random and player:GetAttribute("PaidRandomRestricted") ~= false then
+			-- 運に関わる有料アイテムが制限されている国（または確認中）では売らない
+			row.buy.Text = "販売なし"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
 		elseif offer.id == 0 then
 			row.buy.Text = "準備中"
 			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
@@ -2882,6 +2897,37 @@ local function refreshStore()
 	local auto = player:GetAttribute("AutoShake") == true
 	refs.autoButton.Text = if auto then "オート ON" else "オート OFF"
 	refs.autoButton.BackgroundColor3 = if auto then Color3.fromRGB(80, 190, 110) else Color3.fromRGB(150, 150, 150)
+end
+
+--[[
+	アワっこが出る確率（今の運）を、ショップのいちばん上に表示する。
+	運に関わる商品を売るときは、プレイヤーが確率を確かめられるようにしておく。
+	エリアは「これまでの最高到達」のエリアで計算する（実際の確率は着地したエリアで決まる）。
+]]
+local function refreshOdds()
+	local data = dataFromAttributes()
+	for _, pass in Config.GamePasses do
+		data.passes[pass.key] = player:GetAttribute("Pass_" .. pass.key) == true
+	end
+	for _, upgrade in Config.CrownUpgrades do
+		data.crownLevels[upgrade.id] = attr("Crown_" .. upgrade.id, 0)
+	end
+	data.luck2Until = attr("Luck2Until", 0)
+	data.luck5Until = attr("Luck5Until", 0)
+	local layerIndex = Rules.layerFor(attr("BestHeight", 0))
+	local luck = Rules.luck(data, layerIndex, os.time())
+	local lines = { string.format("アワっこが出る確率（%s・運×%.2f）", Config.Layers[layerIndex].name, luck) }
+	for i, chance in Rules.rarityOdds(luck) do
+		local percent = chance * 100
+		local text = if percent >= 1 then string.format("%.1f%%", percent) else string.format("%.3f%%", percent)
+		table.insert(lines, Config.Rarities[i].name .. "  " .. text)
+	end
+	local mutations = {}
+	for _, mutation in Config.Mutations do
+		table.insert(mutations, string.format("%s %s%%", mutation.name, tostring(mutation.chance * 100)))
+	end
+	table.insert(lines, "変異: " .. table.concat(mutations, " / ") .. "（フィズタイム中は2倍）")
+	refs.oddsLabel.Text = table.concat(lines, "\n")
 end
 
 --[[
@@ -3235,6 +3281,10 @@ for key, row in refs.storeRows do
 			Ui.toast(refs, "この商品はまだ準備中です（Config の id を設定してね）", Color3.fromRGB(150, 150, 150))
 			return
 		end
+		if offer.random and player:GetAttribute("PaidRandomRestricted") ~= false then
+			Ui.toast(refs, "この商品は、お住まいの地域では販売していません", Color3.fromRGB(150, 150, 150))
+			return
+		end
 		if row.kind == "pass" then
 			if player:GetAttribute("Pass_" .. key) ~= true then
 				MarketplaceService:PromptGamePassPurchase(player, offer.id)
@@ -3304,6 +3354,7 @@ for _, pass in Config.GamePasses do
 	player:GetAttributeChangedSignal("Pass_" .. pass.key):Connect(refreshStore)
 end
 player:GetAttributeChangedSignal("StarterBought"):Connect(refreshStore)
+player:GetAttributeChangedSignal("PaidRandomRestricted"):Connect(refreshStore)
 player:GetAttributeChangedSignal("AutoShake"):Connect(refreshStore)
 workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
 
@@ -3311,6 +3362,9 @@ workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
 task.spawn(function()
 	while true do
 		refreshStatus()
+		if refs.storePanel.Visible then
+			refreshOdds()
+		end
 		task.wait(0.5)
 	end
 end)
@@ -3537,6 +3591,7 @@ export type Refs = {
 	crownRows: { [string]: { info: TextLabel, buy: TextButton } },
 	storePanel: ScrollingFrame,
 	storeRows: { [string]: { buy: TextButton, kind: string } },
+	oddsLabel: TextLabel,
 	autoButton: TextButton,
 	status: TextLabel,
 	bubbleLayer: Frame,
@@ -3718,6 +3773,30 @@ function Ui.build(): Refs
 	storePadding.PaddingLeft = UDim.new(0, 8)
 	storePadding.PaddingRight = UDim.new(0, 14)
 	storePadding.Parent = storePanel
+	-- いちばん上に、アワっこが出る確率（今の運）を表示する
+	local oddsLabel = label({
+		Name = "Odds",
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(235, 245, 255),
+		Text = "",
+		TextScaled = false,
+		TextSize = 13,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = storePanel,
+	})
+	round(oddsLabel, 10)
+	local oddsPadding = Instance.new("UIPadding")
+	oddsPadding.PaddingTop = UDim.new(0, 6)
+	oddsPadding.PaddingBottom = UDim.new(0, 6)
+	oddsPadding.PaddingLeft = UDim.new(0, 8)
+	oddsPadding.PaddingRight = UDim.new(0, 8)
+	oddsPadding.Parent = oddsLabel
+
 	local storeRows = {}
 	local storeOrder = 0
 	for _, group in { { kind = "pass", list = Config.GamePasses }, { kind = "product", list = Config.Products } } do
@@ -3796,6 +3875,7 @@ function Ui.build(): Refs
 		crownRows = crownRows,
 		storePanel = storePanel,
 		storeRows = storeRows,
+		oddsLabel = oddsLabel,
 		autoButton = autoButton,
 		status = status,
 		bubbleLayer = bubbleLayer,

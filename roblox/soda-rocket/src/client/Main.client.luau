@@ -205,6 +205,10 @@ local function refreshStore()
 		elseif key == "starter" and player:GetAttribute("StarterBought") == true then
 			row.buy.Text = "購入済み"
 			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
+		elseif offer.random and player:GetAttribute("PaidRandomRestricted") ~= false then
+			-- 運に関わる有料アイテムが制限されている国（または確認中）では売らない
+			row.buy.Text = "販売なし"
+			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
 		elseif offer.id == 0 then
 			row.buy.Text = "準備中"
 			row.buy.BackgroundColor3 = Color3.fromRGB(170, 170, 170)
@@ -217,6 +221,37 @@ local function refreshStore()
 	local auto = player:GetAttribute("AutoShake") == true
 	refs.autoButton.Text = if auto then "オート ON" else "オート OFF"
 	refs.autoButton.BackgroundColor3 = if auto then Color3.fromRGB(80, 190, 110) else Color3.fromRGB(150, 150, 150)
+end
+
+--[[
+	アワっこが出る確率（今の運）を、ショップのいちばん上に表示する。
+	運に関わる商品を売るときは、プレイヤーが確率を確かめられるようにしておく。
+	エリアは「これまでの最高到達」のエリアで計算する（実際の確率は着地したエリアで決まる）。
+]]
+local function refreshOdds()
+	local data = dataFromAttributes()
+	for _, pass in Config.GamePasses do
+		data.passes[pass.key] = player:GetAttribute("Pass_" .. pass.key) == true
+	end
+	for _, upgrade in Config.CrownUpgrades do
+		data.crownLevels[upgrade.id] = attr("Crown_" .. upgrade.id, 0)
+	end
+	data.luck2Until = attr("Luck2Until", 0)
+	data.luck5Until = attr("Luck5Until", 0)
+	local layerIndex = Rules.layerFor(attr("BestHeight", 0))
+	local luck = Rules.luck(data, layerIndex, os.time())
+	local lines = { string.format("アワっこが出る確率（%s・運×%.2f）", Config.Layers[layerIndex].name, luck) }
+	for i, chance in Rules.rarityOdds(luck) do
+		local percent = chance * 100
+		local text = if percent >= 1 then string.format("%.1f%%", percent) else string.format("%.3f%%", percent)
+		table.insert(lines, Config.Rarities[i].name .. "  " .. text)
+	end
+	local mutations = {}
+	for _, mutation in Config.Mutations do
+		table.insert(mutations, string.format("%s %s%%", mutation.name, tostring(mutation.chance * 100)))
+	end
+	table.insert(lines, "変異: " .. table.concat(mutations, " / ") .. "（フィズタイム中は2倍）")
+	refs.oddsLabel.Text = table.concat(lines, "\n")
 end
 
 --[[
@@ -570,6 +605,10 @@ for key, row in refs.storeRows do
 			Ui.toast(refs, "この商品はまだ準備中です（Config の id を設定してね）", Color3.fromRGB(150, 150, 150))
 			return
 		end
+		if offer.random and player:GetAttribute("PaidRandomRestricted") ~= false then
+			Ui.toast(refs, "この商品は、お住まいの地域では販売していません", Color3.fromRGB(150, 150, 150))
+			return
+		end
 		if row.kind == "pass" then
 			if player:GetAttribute("Pass_" .. key) ~= true then
 				MarketplaceService:PromptGamePassPurchase(player, offer.id)
@@ -639,6 +678,7 @@ for _, pass in Config.GamePasses do
 	player:GetAttributeChangedSignal("Pass_" .. pass.key):Connect(refreshStore)
 end
 player:GetAttributeChangedSignal("StarterBought"):Connect(refreshStore)
+player:GetAttributeChangedSignal("PaidRandomRestricted"):Connect(refreshStore)
 player:GetAttributeChangedSignal("AutoShake"):Connect(refreshStore)
 workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
 
@@ -646,6 +686,9 @@ workspace:GetAttributeChangedSignal("FizzTime"):Connect(refreshFizz)
 task.spawn(function()
 	while true do
 		refreshStatus()
+		if refs.storePanel.Visible then
+			refreshOdds()
+		end
 		task.wait(0.5)
 	end
 end)

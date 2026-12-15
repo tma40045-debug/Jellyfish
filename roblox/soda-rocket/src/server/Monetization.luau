@@ -9,6 +9,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -101,6 +102,14 @@ end
 	@param data プレイヤーデータ
 ]]
 local function checkPasses(player: Player, data: Rules.Data)
+	-- 運に関わる有料アイテムが、このプレイヤーの国で制限されているかを確かめる。
+	-- 確かめられなかったときは、安全のため「制限あり」として扱う。
+	local ok, policy = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	local restricted = not ok or (policy :: any).ArePaidRandomItemsRestricted == true
+	player:SetAttribute("PaidRandomRestricted", restricted)
+
 	for _, pass in Config.GamePasses do
 		if pass.id ~= 0 and not data.passes[pass.key] then
 			local ok, owns = pcall(function()

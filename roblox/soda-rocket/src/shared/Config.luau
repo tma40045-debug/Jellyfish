@@ -129,21 +129,23 @@ Config.CrownUpgrades = {
 }
 
 -- Robux の商品。id は Creator Hub で作ったゲームパス・開発者製品の ID に書き換える（0 のままだと売り場に「準備中」と出る）。
+-- random = true の商品は、アワっこ抽選の確率を変える（＝「運に関わる有料アイテム」）。
+-- 法律で制限されている国のプレイヤーには売らない（PolicyService の ArePaidRandomItemsRestricted で判定）。
 -- price は表示用の目安。実際の価格は Creator Hub で決めた値が使われる。
 Config.GamePasses = {
 	{ key = "vip", name = "VIP", desc = "名前の上にVIPマーク、金色のボトル", price = 99, id = 2123762402 },
 	{ key = "fridge4", name = "冷蔵庫+4", desc = "冷蔵庫の枠がずっと4つ増える", price = 149, id = 2123782497 },
 	{ key = "autoShake", name = "オートシェイク", desc = "自動で振って発射（最高ボーナスはなし）", price = 199, id = 2120450066 },
 	{ key = "coins2x", name = "コイン2倍", desc = "毎秒コインがずっと2倍", price = 299, id = 2123838461 },
-	{ key = "lucky", name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 2122429929 },
+	{ key = "lucky", random = true, name = "ラッキーフレーバー", desc = "運がずっと×1.5", price = 349, id = 2122429929 },
 	{ key = "double", name = "ダブル発射", desc = "1回でアワっこが2匹出る", price = 399, id = 2120318134 },
 }
 
 Config.Products = {
-	{ key = "starter", name = "スターターパック", desc = "運×2を30分、レア確定1匹、冷蔵庫+1（1回だけ）", price = 79, id = 3746185411 },
+	{ key = "starter", random = true, name = "スターターパック", desc = "運×2を30分、レア確定1匹、冷蔵庫+1（1回だけ）", price = 79, id = 3746185411 },
 	{ key = "bustGuard", name = "暴発ガード×10", desc = "次の10回は運の暴発なし（満タンは暴発）", price = 29, id = 3746185640 },
-	{ key = "luck2", name = "運ブースト（小）", desc = "運×2を15分", price = 39, id = 3746185781 },
-	{ key = "luck5", name = "運ブースト（大）", desc = "運×5を15分", price = 99, id = 3746186029 },
+	{ key = "luck2", random = true, name = "運ブースト（小）", desc = "運×2を15分", price = 39, id = 3746185781 },
+	{ key = "luck5", random = true, name = "運ブースト（大）", desc = "運×5を15分", price = 99, id = 3746186029 },
 	{ key = "coinsSmall", name = "コインパック（小）", desc = "今の毎秒コインの10分ぶん", price = 49, id = 3746186236 },
 	{ key = "coinsLarge", name = "コインパック（大）", desc = "今の毎秒コインの1時間ぶん", price = 199, id = 3746186816 },
 	{ key = "fizz", name = "フィズタイム発動", desc = "サーバー全員に5分間フィズタイム", price = 149, id = 3746187199 },
