@@ -172,7 +172,9 @@ function Ui.build(): Refs
 	local best = label({ Name = "Best", Position = UDim2.fromOffset(220, 10), Size = UDim2.fromOffset(228, 44), Text = "最高 0 m", TextXAlignment = Enum.TextXAlignment.Right, Parent = top })
 
 	-- 下中央：ふるボタンとゲージ
-	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しで ふる！", Parent = gui })
+	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しでふる！", Parent = gui })
+	-- 文字は折り返さず、1行のまま大きさを自動で合わせる（2行に割れると読みにくいため）
+	shakeButton.TextWrapped = false
 	local meter = panel({ Name = "Meter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 126, 1, -24), Size = UDim2.fromOffset(36, 200), BackgroundColor3 = Color3.fromRGB(220, 235, 250), ClipsDescendants = true, Parent = gui })
 	drawMeterZones(meter)
 	-- 黄色いゾーンに入ったときに光らせる枠（ふだんは見えない）

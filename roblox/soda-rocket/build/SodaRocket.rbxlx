@@ -1871,11 +1871,12 @@ local MUTATION_LOOKS = {
 	{ sparkle = Color3.fromRGB(180, 240, 255), material = Enum.Material.Ice }, -- キンキン
 }
 
--- 後ろに並ぶ位置（キャラクターから見たずれ）
+-- 並ぶ位置（キャラクターから見たずれ。+Z が後ろ＝カメラ側）
+-- 後ろに置くとカメラとキャラクターの間に入って画面をふさぐので、左右と前に並べる
 local OFFSETS = {
-	Vector3.new(-3, 1, 4),
-	Vector3.new(3, 1, 4),
-	Vector3.new(0, 2.5, 6),
+	Vector3.new(-4.5, 1, 0.5),
+	Vector3.new(4.5, 1, 0.5),
+	Vector3.new(0, 1.5, -5),
 }
 
 local folders: { [Player]: Folder } = {}
@@ -2048,7 +2049,7 @@ local function refresh(player: Player, force: boolean?)
 		if i > Config.FollowPets then
 			break
 		end
-		local offset = OFFSETS[i] or Vector3.new(0, 2, 4 + i)
+		local offset = OFFSETS[i] or Vector3.new(-4.5 - i, 1, -i)
 		local body = makePetModel(pet)
 		body.CFrame = root.CFrame * CFrame.new(offset)
 		body.Parent = folder
@@ -4175,7 +4176,7 @@ Remotes.Landed.OnClientEvent:Connect(function(result)
 	releaseCamera()
 	refs.altitude.Visible = false
 	refs.areaBanner.Visible = false
-	refs.shakeButton.Text = "長押しで ふる！"
+	refs.shakeButton.Text = "長押しでふる！"
 	refs.shakeButton.AutoButtonColor = true
 	for _, child in refs.bubbleLayer:GetChildren() do
 		child:Destroy()
@@ -4779,7 +4780,9 @@ function Ui.build(): Refs
 	local best = label({ Name = "Best", Position = UDim2.fromOffset(220, 10), Size = UDim2.fromOffset(228, 44), Text = "最高 0 m", TextXAlignment = Enum.TextXAlignment.Right, Parent = top })
 
 	-- 下中央：ふるボタンとゲージ
-	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しで ふる！", Parent = gui })
+	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しでふる！", Parent = gui })
+	-- 文字は折り返さず、1行のまま大きさを自動で合わせる（2行に割れると読みにくいため）
+	shakeButton.TextWrapped = false
 	local meter = panel({ Name = "Meter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 126, 1, -24), Size = UDim2.fromOffset(36, 200), BackgroundColor3 = Color3.fromRGB(220, 235, 250), ClipsDescendants = true, Parent = gui })
 	drawMeterZones(meter)
 	-- 黄色いゾーンに入ったときに光らせる枠（ふだんは見えない）

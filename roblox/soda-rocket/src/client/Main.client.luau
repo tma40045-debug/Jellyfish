@@ -755,7 +755,7 @@ Remotes.Landed.OnClientEvent:Connect(function(result)
 	releaseCamera()
 	refs.altitude.Visible = false
 	refs.areaBanner.Visible = false
-	refs.shakeButton.Text = "長押しで ふる！"
+	refs.shakeButton.Text = "長押しでふる！"
 	refs.shakeButton.AutoButtonColor = true
 	for _, child in refs.bubbleLayer:GetChildren() do
 		child:Destroy()

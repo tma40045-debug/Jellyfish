@@ -34,11 +34,12 @@ local MUTATION_LOOKS = {
 	{ sparkle = Color3.fromRGB(180, 240, 255), material = Enum.Material.Ice }, -- キンキン
 }
 
--- 後ろに並ぶ位置（キャラクターから見たずれ）
+-- 並ぶ位置（キャラクターから見たずれ。+Z が後ろ＝カメラ側）
+-- 後ろに置くとカメラとキャラクターの間に入って画面をふさぐので、左右と前に並べる
 local OFFSETS = {
-	Vector3.new(-3, 1, 4),
-	Vector3.new(3, 1, 4),
-	Vector3.new(0, 2.5, 6),
+	Vector3.new(-4.5, 1, 0.5),
+	Vector3.new(4.5, 1, 0.5),
+	Vector3.new(0, 1.5, -5),
 }
 
 local folders: { [Player]: Folder } = {}
@@ -211,7 +212,7 @@ local function refresh(player: Player, force: boolean?)
 		if i > Config.FollowPets then
 			break
 		end
-		local offset = OFFSETS[i] or Vector3.new(0, 2, 4 + i)
+		local offset = OFFSETS[i] or Vector3.new(-4.5 - i, 1, -i)
 		local body = makePetModel(pet)
 		body.CFrame = root.CFrame * CFrame.new(offset)
 		body.Parent = folder
