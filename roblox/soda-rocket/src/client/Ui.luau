@@ -99,6 +99,7 @@ export type Refs = {
 	shopToggle: TextButton,
 	rebirthToggle: TextButton,
 	storeToggle: TextButton,
+	musicToggle: TextButton,
 	rebirthPanel: Frame,
 	rebirthInfo: TextLabel,
 	rebirthButton: TextButton,
@@ -223,6 +224,8 @@ function Ui.build(): Refs
 	local shopToggle = button({ Name = "ShopToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -128), Size = UDim2.fromOffset(94, 44), Text = "強化", BackgroundColor3 = Color3.fromRGB(255, 150, 60), Parent = gui })
 	local rebirthToggle = button({ Name = "RebirthToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -76), Size = UDim2.fromOffset(94, 44), Text = "転生", BackgroundColor3 = Color3.fromRGB(170, 110, 230), Parent = gui })
 	local storeToggle = button({ Name = "StoreToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.fromOffset(94, 44), Text = "ショップ", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = gui })
+	-- BGM のオン・オフ（タブの一番上）
+	local musicToggle = button({ Name = "MusicToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -180), Size = UDim2.fromOffset(94, 44), Text = "♪ ON", BackgroundColor3 = Color3.fromRGB(60, 160, 230), Parent = gui })
 	-- パネルは最初は閉じておき、タブを押したときだけ開く（狭い画面でゲームが隠れないように）
 	local shopPanel = panel({ Name = "Shop", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 110, 1, -24), Size = UDim2.fromOffset(300, 380), Visible = false, Parent = gui })
 	local shopLayout = Instance.new("UIListLayout")
@@ -394,6 +397,7 @@ function Ui.build(): Refs
 		shopToggle = shopToggle,
 		rebirthToggle = rebirthToggle,
 		storeToggle = storeToggle,
+		musicToggle = musicToggle,
 		rebirthPanel = rebirthPanel,
 		rebirthInfo = rebirthInfo,
 		rebirthButton = rebirthButton,

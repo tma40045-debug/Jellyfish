@@ -152,6 +152,10 @@ end
 ]]
 local function refreshFizz()
 	refs.fizzBanner.Visible = workspace:GetAttribute("FizzTime") == true
+	-- 打ち上げ中は打ち上げの曲のまま。着地したときに場面の曲へ戻す
+	if not flying then
+		Sounds.setMood(if workspace:GetAttribute("FizzTime") == true then "fizz" else "lobby")
+	end
 end
 
 --[[
@@ -419,6 +423,7 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 	refs.altitude.Visible = true
 	refs.areaBanner.Visible = false
 	Sounds.play("launch")
+	Sounds.setMood("flight")
 	Effects.speedLines(true)
 	Effects.fovKick(18)
 	local bottlePos = if info.bottle then info.bottle.Position else nil
@@ -464,6 +469,7 @@ local function playFlight(info: { base: number, busted: boolean, perfect: boolea
 		local target = info.base * (1 + Config.BoostBonus * boosts)
 		local shown = math.max(target, 1) ^ t
 		refs.altitude.Text = Format.height(shown)
+		Sounds.setIntensity(t)
 		local area = Rules.layerFor(shown)
 		if area > currentArea then
 			currentArea = area
@@ -706,6 +712,15 @@ for key, row in refs.storeRows do
 	end)
 end
 
+-- BGM のオン・オフ（効果音は鳴ったまま）
+local musicOn = true
+refs.musicToggle.Activated:Connect(function()
+	musicOn = not musicOn
+	Sounds.setMusicEnabled(musicOn)
+	refs.musicToggle.Text = if musicOn then "♪ ON" else "♪ OFF"
+	refs.musicToggle.BackgroundColor3 = if musicOn then Color3.fromRGB(60, 160, 230) else Color3.fromRGB(150, 150, 150)
+end)
+
 refs.autoButton.Activated:Connect(function()
 	local on = player:GetAttribute("AutoShake") ~= true
 	Remotes.SetAuto:FireServer(on)
@@ -745,6 +760,7 @@ Remotes.Landed.OnClientEvent:Connect(function(result)
 		child:Destroy()
 	end
 	showResult(result)
+	refreshFizz() -- BGM を広場（またはシュワシュワタイム）の曲に戻す
 	task.delay(2.6, resetSky)
 end)
 
@@ -798,8 +814,8 @@ end
 Effects.pulse(refs.shakeButton, 0.05)
 refreshStats()
 refreshShop()
-refreshFizz()
 refreshRebirth()
 refreshStore()
 Sounds.startMusic()
+refreshFizz()
 Ui.toast(refs, "ボタンを長押しして、黄色いところで離そう！")
