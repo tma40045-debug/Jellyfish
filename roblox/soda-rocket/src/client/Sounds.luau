@@ -26,8 +26,9 @@ local SOUND_IDS: { [string]: { id: string, volume: number, pitch: number } } = {
 -- BGM。場面ごとに曲を切り替える。ツールボックスで選んだ曲のIDを "rbxassetid://数字" で入れる。
 -- 空のままの場面は、広場の曲（lobby）を代わりに使う。lobby も空なら BGM は流れない。
 local MUSIC: { [string]: { id: string, volume: number } } = {
-	lobby = { id = "", volume = 0.35 }, -- 広場：ノリのいい明るい曲
-	flight = { id = "", volume = 0.55 }, -- 打ち上げ中：いちばんアガる速い曲
+	-- 広場の曲が決まるまでは、打ち上げの曲を小さめの音で流す
+	lobby = { id = "rbxassetid://108685706888726", volume = 0.3 }, -- 広場：ノリのいい明るい曲
+	flight = { id = "rbxassetid://108685706888726", volume = 0.6 }, -- 打ち上げ中：Galactic Emergence (Epic Sci-Fi Space EDM)
 	fizz = { id = "", volume = 0.45 }, -- シュワシュワタイム中：お祭りっぽい曲
 }
 
