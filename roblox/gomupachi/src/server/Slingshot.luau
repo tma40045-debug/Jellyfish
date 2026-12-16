@@ -1,5 +1,5 @@
 --!strict
--- キャラクターの右手に、Y字のスリングショット（ゴムパチ）を持たせるモジュール。
+-- キャラクターの左手に、Y字のスリングショット（ゴムパチ）を持たせるモジュール（右手でゴムを引く）。
 -- 本体の段階で色と質感が変わり、ゲームパス「金のスリングショット」を持っていれば金色になる。
 -- 見た目だけで、当たり判定には使わない。
 
@@ -51,7 +51,8 @@ function Slingshot.refresh(player: Player)
 	if not character or not data then
 		return
 	end
-	local hand = (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")) :: BasePart?
+	-- 左手で持ち、右手でゴムを引く
+	local hand = (character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")) :: BasePart?
 	if not hand then
 		return
 	end
@@ -66,19 +67,24 @@ function Slingshot.refresh(player: Player)
 
 	local model = Instance.new("Model")
 	model.Name = "Gomupachi"
-	-- 持ち手（手から上へのびる棒）と、Y字の2本の先
-	local handle = piece(hand, Vector3.new(0.35, 1.4, 0.35), CFrame.new(0, -0.2, -0.6), color, material, model)
-	local left = piece(hand, Vector3.new(0.25, 1.1, 0.25), CFrame.new(-0.35, 0.8, -0.6) * CFrame.Angles(0, 0, math.rad(25)), color, material, model)
-	local right = piece(hand, Vector3.new(0.25, 1.1, 0.25), CFrame.new(0.35, 0.8, -0.6) * CFrame.Angles(0, 0, math.rad(-25)), color, material, model)
+	-- 手の向き：腕を前に出して構えたとき、手の -Y が前、-Z が上になる（PullPose.luau の構えと対応）。
+	-- 持ち手は手から上（-Z）へのび、その先で2本に分かれる（Y字）
+	local handle = piece(hand, Vector3.new(0.35, 0.35, 1.2), CFrame.new(0, -0.35, -0.7), color, material, model)
 	handle.Name = "Handle"
+	local prongL = piece(hand, Vector3.new(0.25, 0.25, 1), CFrame.new(-0.3, -0.35, -1.65) * CFrame.Angles(0, math.rad(-22), 0), color, material, model)
+	prongL.Name = "ProngL"
+	local prongR = piece(hand, Vector3.new(0.25, 0.25, 1), CFrame.new(0.3, -0.35, -1.65) * CFrame.Angles(0, math.rad(22), 0), color, material, model)
+	prongR.Name = "ProngR"
 
-	-- ゴム（2本の先をつなぐ線）
+	-- ゴム（2本の先をつなぐ線）。引いている間は、手元の画面で受け皿つきのゴムに置き換えて見せる
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0.5, 0)
-	a0.Parent = left
+	a0.Name = "Tip"
+	a0.Position = Vector3.new(0, 0, -0.5)
+	a0.Parent = prongL
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, 0.5, 0)
-	a1.Parent = right
+	a1.Name = "Tip"
+	a1.Position = Vector3.new(0, 0, -0.5)
+	a1.Parent = prongR
 	local band = Instance.new("Beam")
 	band.Name = "Band"
 	band.Attachment0 = a0
@@ -87,7 +93,7 @@ function Slingshot.refresh(player: Player)
 	band.Width1 = 0.12
 	band.Color = ColorSequence.new(Color3.fromRGB(230, 80, 80))
 	band.FaceCamera = true
-	band.Parent = left
+	band.Parent = prongL
 	model.Parent = character
 end
 

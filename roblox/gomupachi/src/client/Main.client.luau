@@ -17,6 +17,7 @@ local Ui = require(script.Parent:WaitForChild("Ui"))
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local SoundTester = require(script.Parent:WaitForChild("SoundTester"))
+local PullPose = require(script.Parent:WaitForChild("PullPose"))
 
 local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {
@@ -41,6 +42,7 @@ local AREA_SPACING = 220 -- World.luau と同じ値（今どのエリアにい�
 local PREVIEW_DOTS = 14
 
 Effects.init()
+PullPose.init()
 local refs = Ui.build()
 
 local pulling = false
@@ -242,6 +244,8 @@ local function startPull(byButton: boolean, input: InputObject)
 	pullStart = now
 	lastTick = 0
 	Remotes.PullStart:FireServer()
+	local ammo = Config.Ammo[player:GetAttribute("Ammo") or 1] or Config.Ammo[1]
+	PullPose.begin(ammo.color, ammo.size)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.AutoRotate = false -- 引いている間は、ねらう方を向き続ける
@@ -261,6 +265,7 @@ local function release()
 	local held = now - pullStart
 	local aim = aimPoint()
 	Remotes.Shoot:FireServer(aim, held)
+	PullPose.finish()
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.AutoRotate = true
@@ -309,7 +314,7 @@ end)
 --[[
 	毎フレーム：目印を動かし、引いている間はゲージ・ねらいの点線・体の向きを更新する。
 ]]
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt: number)
 	local screen = aimScreenPoint()
 	local inset = GuiService:GetGuiInset()
 	refs.crosshair.Position = UDim2.fromOffset(screen.X - inset.X, screen.Y - inset.Y)
@@ -328,6 +333,7 @@ RunService.RenderStepped:Connect(function()
 	end
 
 	local ratio = Rules.pullRatio(now - pullStart)
+	PullPose.update(ratio, dt)
 	refs.meterFill.Size = UDim2.fromScale(0.5, math.min(ratio, Config.SnapAt) / Config.SnapAt)
 	local just = Rules.isJust(ratio)
 	refs.meterFill.BackgroundColor3 = if ratio > 1 then DANGER elseif just then GOLD else Color3.fromRGB(70, 150, 255)
