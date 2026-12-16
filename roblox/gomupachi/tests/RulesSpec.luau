@@ -385,6 +385,16 @@ test("normalize：新しい項目も読み直せる", function()
 	eq(d.nakama[1].event, true)
 end)
 
+test("着がえ：選べるのはゴム太・パチ子・自分のアバターだけ", function()
+	eq(Rules.validCostume("boy"), true)
+	eq(Rules.validCostume("girl"), true)
+	eq(Rules.validCostume("own"), true)
+	eq(Rules.validCostume("ninja"), false)
+	eq(Rules.newData().costume, "")
+	eq(Rules.normalize({ costume = "girl" }).costume, "girl")
+	eq(Rules.normalize({ costume = "ninja" }).costume, "")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")

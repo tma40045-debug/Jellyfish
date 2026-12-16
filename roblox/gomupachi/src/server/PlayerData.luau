@@ -109,6 +109,7 @@ function PlayerData.sync(player: Player)
 	player:SetAttribute("BaseSlots", Rules.baseSlots(data))
 	player:SetAttribute("Breaks", data.breaks)
 	player:SetAttribute("BestCombo", data.bestCombo)
+	player:SetAttribute("Costume", data.costume)
 	for i in Config.Areas do
 		player:SetAttribute("Frag_" .. i, data.frags[tostring(i)] or 0)
 		player:SetAttribute("Boss_" .. i, data.bossBeaten[tostring(i)] == true)

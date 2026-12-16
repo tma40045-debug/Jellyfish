@@ -46,6 +46,9 @@
         },
         "RedeemCode": {
           "$className": "RemoteFunction"
+        },
+        "SetCostume": {
+          "$className": "RemoteFunction"
         }
       }
     },

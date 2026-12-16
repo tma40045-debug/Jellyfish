@@ -47,37 +47,42 @@
           <string name="Name">Reward</string>
         </Properties>
       </Item>
-      <Item class="RemoteEvent" referent="10">
+      <Item class="RemoteFunction" referent="10">
         <Properties>
-          <string name="Name">Shoot</string>
+          <string name="Name">SetCostume</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="11">
         <Properties>
-          <string name="Name">ShotFired</string>
+          <string name="Name">Shoot</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="12">
         <Properties>
-          <string name="Name">ShotResult</string>
+          <string name="Name">ShotFired</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="13">
         <Properties>
+          <string name="Name">ShotResult</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="14">
+        <Properties>
           <string name="Name">TargetBroken</string>
         </Properties>
       </Item>
-      <Item class="RemoteFunction" referent="14">
+      <Item class="RemoteFunction" referent="15">
         <Properties>
           <string name="Name">Teleport</string>
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="15">
+    <Item class="Folder" referent="16">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Ballistics</string>
           <string name="Source"><![CDATA[--!strict
@@ -136,7 +141,7 @@ return Ballistics
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -436,6 +441,57 @@ Config.ShinyChance = 0.05 -- ジャスト「かつ」弱点でとどめを刺し
 Config.ShinyMultiplier = 3
 
 ---------------------------------------------------------------------------
+-- 着がえ（昭和はじめの子どもになって遊ぶ）
+---------------------------------------------------------------------------
+
+export type Costume = {
+	key: string,
+	name: string,
+	desc: string,
+	shirt: Color3, -- 胴（シャツ・ブラウス）
+	shorts: Color3, -- 腰と太もも（半ズボン・スカート）
+	shins: Color3?, -- すね（nil なら肌の色＝素足）
+	feet: Color3, -- 足（下駄・くつ）
+	arms: Color3?, -- 腕（nil なら肌の色＝そで無し）
+}
+
+Config.Costumes = {
+	{
+		key = "boy",
+		name = "ゴム太",
+		desc = "学生帽に絆創膏、風呂敷マントのガキ大将",
+		shirt = Color3.fromRGB(245, 245, 240),
+		shorts = Color3.fromRGB(40, 50, 90),
+		feet = Color3.fromRGB(150, 105, 65),
+	},
+	{
+		key = "girl",
+		name = "パチ子",
+		desc = "赤いリボンのおかっぱと、吊りスカートのしっかり者",
+		shirt = Color3.fromRGB(250, 250, 250),
+		shorts = Color3.fromRGB(200, 45, 55),
+		shins = Color3.fromRGB(250, 250, 250),
+		feet = Color3.fromRGB(170, 40, 45),
+		arms = Color3.fromRGB(250, 250, 250),
+	},
+}
+Config.OwnCostume = "own" -- 自分のアバターのまま遊ぶ
+
+--[[
+	key から着がえの設定を探す。
+	@param key 着がえの key
+	@return 設定。無ければ nil
+]]
+function Config.findCostume(key: string): Costume?
+	for _, costume in Config.Costumes do
+		if costume.key == key then
+			return costume
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------------
 -- はじめての人向け（最初の1分で「気持ちいい」を味わってもらう）
 ---------------------------------------------------------------------------
 
@@ -531,7 +587,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">DataLock</string>
           <string name="Source"><![CDATA[--!strict
@@ -614,7 +670,7 @@ return DataLock
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Format</string>
           <string name="Source"><![CDATA[--!strict
@@ -667,7 +723,7 @@ return Format
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">Rules</string>
           <string name="Source"><![CDATA[--!strict
@@ -703,6 +759,7 @@ export type Data = {
 	missionProgress: { number },
 	missionDone: { boolean },
 	codes: { [string]: boolean }, -- 使ったコード
+	costume: string, -- 着がえ（Config.Costumes の key か "own"。"" はまだ選んでいない）
 }
 
 -- 乱数を返す関数（0以上1未満）。テストでは決まった値を返す関数に差し替える
@@ -743,6 +800,7 @@ function Rules.newData(): Data
 		missionProgress = {},
 		missionDone = {},
 		codes = {},
+		costume = "",
 	}
 end
 
@@ -801,6 +859,9 @@ function Rules.normalize(saved: any): Data
 				end
 			end
 		end
+	end
+	if type(saved.costume) == "string" and Rules.validCostume(saved.costume) then
+		data.costume = saved.costume
 	end
 	data.loginDay = math.floor(num(saved.loginDay, 0, 0, 1e7))
 	data.streak = math.floor(num(saved.streak, 0, 0, 1e6))
@@ -1261,6 +1322,19 @@ function Rules.offlineBonus(data: Data, now: number): (number, number)
 end
 
 ---------------------------------------------------------------------------
+-- 着がえ
+---------------------------------------------------------------------------
+
+--[[
+	選べる着がえか（「自分のアバター」も選べる）。
+	@param key 着がえの key
+	@return 選べるなら true
+]]
+function Rules.validCostume(key: string): boolean
+	return key == Config.OwnCostume or Config.findCostume(key) ~= nil
+end
+
+---------------------------------------------------------------------------
 -- はじめての人向け
 ---------------------------------------------------------------------------
 
@@ -1536,11 +1610,11 @@ return Rules
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="21">
+  <Item class="ServerScriptService" referent="22">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="ModuleScript" referent="22">
+    <Item class="ModuleScript" referent="23">
       <Properties>
         <string name="Name">Base</string>
         <string name="Source"><![CDATA[--!strict
@@ -1789,7 +1863,297 @@ return Base
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="23">
+    <Item class="ModuleScript" referent="24">
+      <Properties>
+        <string name="Name">Costume</string>
+        <string name="Source"><![CDATA[--!strict
+-- 着がえ（昭和はじめの子どもの姿）を、キャラクターに着せるモジュール。
+--   ゴム太：学生帽（金の徽章）、ほっぺの絆創膏、白いランニング、紺の半ズボン、下駄、赤い風呂敷マント
+--   パチ子：赤いリボンのおかっぱ、白いブラウス、赤い吊りスカート、白いソックス、赤いくつ
+--   自分のアバター：Roblox で着ているそのままの姿
+-- 服と飾りを外してから、体の部位の色で服を表し、パーツで作った帽子や髪を付ける（素材のアップロードはいらない）。
+-- 肌の色は、その人のアバターの顔の色をそのまま使う。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Slingshot = require(script.Parent.Slingshot)
+local Remotes = ReplicatedStorage.Remotes
+
+local Costume = {}
+
+local PREFIX = "Showa_" -- このモジュールが付けた飾りの名前の頭
+local originals: { [Player]: HumanoidDescription } = {} -- 着がえる前の、その人のアバター
+local dressed: { [Player]: boolean } = {} -- 今のキャラクターを着がえさせたか
+
+--[[
+	飾り（Accessory）を1つ作る。持ち手（Handle）と、そこに溶接した小さな部品でできている。
+	@param name 名前
+	@param attachmentName 体のどこに付けるか（HatAttachment など）
+	@param attach 持ち手から見た、付け根の位置と向き
+	@param handleProps 持ち手の設定
+	@param sphere 持ち手を丸く（球の形に）するなら true
+	@param extras 持ち手に溶接する部品（{ props, offset } の一覧。offset は持ち手から見た位置）
+	@return Accessory
+]]
+local function makeAccessory(name: string, attachmentName: string, attach: CFrame, handleProps: { [string]: any }, sphere: boolean, extras: { { props: { [string]: any }, offset: CFrame } }): Accessory
+	local accessory = Instance.new("Accessory")
+	accessory.Name = PREFIX .. name
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	for key, value in handleProps do
+		(handle :: any)[key] = value
+	end
+	handle.CFrame = CFrame.new()
+	handle.Parent = accessory
+	if sphere then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = handle
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.Name = attachmentName
+	attachment.CFrame = attach
+	attachment.Parent = handle
+	for i, extra in extras do
+		local p = Instance.new("Part")
+		p.Name = name .. i
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		for key, value in extra.props do
+			(p :: any)[key] = value
+		end
+		p.CFrame = handle.CFrame * extra.offset
+		p.Parent = accessory
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = p
+		weld.Parent = p
+	end
+	return accessory
+end
+
+local BLACK = Color3.fromRGB(30, 30, 38)
+local GOLD = Color3.fromRGB(255, 205, 60)
+local RED = Color3.fromRGB(205, 40, 45)
+local WHITE = Color3.fromRGB(250, 250, 250)
+
+--[[
+	ゴム太の飾り：学生帽・絆創膏・風呂敷マント。
+	@return 飾りの一覧
+]]
+local function boyAccessories(): { Accessory }
+	-- 学生帽：頭のてっぺんに丸い帽子、前につば、真ん中に金の徽章
+	local cap = makeAccessory("Cap", "HatAttachment", CFrame.new(0, -0.1, 0), { Size = Vector3.new(1.3, 0.6, 1.3), Color = BLACK }, true, {
+		{ props = { Size = Vector3.new(1.1, 0.08, 0.55), Color = BLACK }, offset = CFrame.new(0, -0.2, -0.75) },
+		{ props = { Shape = Enum.PartType.Ball, Size = Vector3.new(0.26, 0.26, 0.26), Color = GOLD, Material = Enum.Material.Neon }, offset = CFrame.new(0, 0, -0.62) },
+	})
+	-- 絆創膏：ほっぺに、ななめに1枚
+	local bandage = makeAccessory("Bandage", "FaceFrontAttachment", CFrame.Angles(0, 0, math.rad(-25)) * CFrame.new(-0.3, 0.15, 0.03), { Size = Vector3.new(0.4, 0.13, 0.05), Color = Color3.fromRGB(235, 200, 160) }, false, {})
+	-- 風呂敷マント：背中に赤い布と白い水玉
+	local cape = makeAccessory("Cape", "BodyBackAttachment", CFrame.Angles(math.rad(8), 0, 0) * CFrame.new(0, 0.5, -0.12), { Size = Vector3.new(1.8, 2.2, 0.08), Color = RED, Material = Enum.Material.Fabric }, false, {
+		{ props = { Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), Color = WHITE }, offset = CFrame.new(-0.45, 0.4, 0.04) },
+		{ props = { Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), Color = WHITE }, offset = CFrame.new(0.45, 0.1, 0.04) },
+		{ props = { Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), Color = WHITE }, offset = CFrame.new(-0.2, -0.5, 0.04) },
+		{ props = { Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), Color = WHITE }, offset = CFrame.new(0.4, -0.8, 0.04) },
+	})
+	return { cap, bandage, cape }
+end
+
+--[[
+	パチ子の飾り：おかっぱの髪と赤いリボン。
+	@return 飾りの一覧
+]]
+local function girlAccessories(): { Accessory }
+	local hair = makeAccessory("Hair", "HatAttachment", CFrame.new(0, -0.08, 0), { Size = Vector3.new(1.38, 0.75, 1.38), Color = BLACK }, true, {
+		-- 後ろ髪・横の髪・前髪（まっすぐ切りそろえたおかっぱ）
+		{ props = { Size = Vector3.new(1.32, 1.0, 0.35), Color = BLACK }, offset = CFrame.new(0, -0.55, 0.45) },
+		{ props = { Size = Vector3.new(0.25, 0.85, 0.95), Color = BLACK }, offset = CFrame.new(-0.62, -0.45, 0.05) },
+		{ props = { Size = Vector3.new(0.25, 0.85, 0.95), Color = BLACK }, offset = CFrame.new(0.62, -0.45, 0.05) },
+		{ props = { Size = Vector3.new(1.15, 0.28, 0.18), Color = BLACK }, offset = CFrame.new(0, -0.22, -0.6) },
+		-- 赤いリボン（右上に）
+		{ props = { Size = Vector3.new(0.45, 0.32, 0.12), Color = RED }, offset = CFrame.new(0.3, 0.3, -0.3) * CFrame.Angles(0, 0, math.rad(25)) },
+		{ props = { Size = Vector3.new(0.45, 0.32, 0.12), Color = RED }, offset = CFrame.new(0.68, 0.3, -0.3) * CFrame.Angles(0, 0, math.rad(-25)) },
+		{ props = { Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), Color = RED }, offset = CFrame.new(0.49, 0.3, -0.34) },
+	})
+	return { hair }
+end
+
+--[[
+	このモジュールが付けた飾りを外す。
+	@param character キャラクター
+]]
+local function removeOurs(character: Model)
+	for _, child in character:GetChildren() do
+		if child:IsA("Accessory") and string.sub(child.Name, 1, #PREFIX) == PREFIX then
+			child:Destroy()
+		end
+	end
+end
+
+--[[
+	体の部位を、服の色に塗る（部位の名前は R15。R6 なら近い部位を塗る）。
+	@param character キャラクター
+	@param costume 着がえの設定
+	@param skin 肌の色
+]]
+local function paint(character: Model, costume: Config.Costume, skin: Color3)
+	local colors: { [string]: Color3 } = {
+		UpperTorso = costume.shirt,
+		Torso = costume.shirt,
+		LowerTorso = costume.shorts,
+		LeftUpperLeg = costume.shorts,
+		RightUpperLeg = costume.shorts,
+		LeftLowerLeg = costume.shins or skin,
+		RightLowerLeg = costume.shins or skin,
+		LeftFoot = costume.feet,
+		RightFoot = costume.feet,
+		["Left Leg"] = costume.shorts,
+		["Right Leg"] = costume.shorts,
+		LeftUpperArm = costume.arms or skin,
+		RightUpperArm = costume.arms or skin,
+		LeftLowerArm = skin,
+		RightLowerArm = skin,
+		LeftHand = skin,
+		RightHand = skin,
+		["Left Arm"] = costume.arms or skin,
+		["Right Arm"] = costume.arms or skin,
+	}
+	for partName, color in colors do
+		local p = character:FindFirstChild(partName)
+		if p and p:IsA("BasePart") then
+			p.Color = color
+		end
+	end
+end
+
+--[[
+	プレイヤーの今のキャラクターに、選んでいる着がえを着せる。
+	@param player プレイヤー
+]]
+function Costume.apply(player: Player)
+	local data = PlayerData.get(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not data or not character or not humanoid then
+		return
+	end
+	local original = originals[player]
+	if not original then
+		local ok, desc = pcall(function()
+			return humanoid:GetAppliedDescription()
+		end)
+		if not ok then
+			return
+		end
+		original = desc
+		originals[player] = desc
+	end
+	removeOurs(character)
+
+	local costume = Config.findCostume(data.costume)
+	if not costume then
+		-- 自分のアバター（またはまだ選んでいない）：着がえさせていたときだけ、もとの姿に戻す
+		if dressed[player] then
+			dressed[player] = nil
+			pcall(function()
+				humanoid:ApplyDescription((original :: HumanoidDescription):Clone())
+			end)
+			Slingshot.refresh(player)
+		end
+		return
+	end
+
+	-- 服・Tシャツ・飾り（髪や帽子も）を外した姿にする。体の形と顔はその人のまま
+	local desc = (original :: HumanoidDescription):Clone()
+	desc.Shirt = 0
+	desc.Pants = 0
+	desc.GraphicTShirt = 0
+	for _, field in { "HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory" } do
+		(desc :: any)[field] = ""
+	end
+	pcall(function()
+		desc:SetAccessories({}, true)
+	end)
+	local ok, err = pcall(function()
+		humanoid:ApplyDescription(desc)
+	end)
+	if not ok then
+		warn("[Costume] 着がえに失敗:", err)
+		return
+	end
+	if player.Character ~= character then
+		return -- 着がえの間に出直した
+	end
+
+	local head = character:FindFirstChild("Head")
+	local skin = if head and head:IsA("BasePart") then head.Color else Color3.fromRGB(245, 205, 170)
+	paint(character, costume, skin)
+	dressed[player] = true
+	local list = if costume.key == "girl" then girlAccessories() else boyAccessories()
+	for _, accessory in list do
+		humanoid:AddAccessory(accessory)
+	end
+	Slingshot.refresh(player)
+end
+
+--[[
+	着がえを選ぶ（画面の「着がえ」から呼ばれる）。
+	@param player プレイヤー
+	@param key 着がえの key
+	@return 成功したか、メッセージ
+]]
+local function choose(player: Player, key: any): (boolean, string)
+	local data = PlayerData.get(player)
+	if not data or type(key) ~= "string" or not Rules.validCostume(key) then
+		return false, "選べません"
+	end
+	data.costume = key
+	PlayerData.sync(player)
+	task.spawn(Costume.apply, player)
+	local costume = Config.findCostume(key)
+	return true, if costume then costume.name .. "に着がえた！" else "自分のアバターに戻した！"
+end
+
+--[[
+	出てくるたびに着がえさせる。サーバー起動時に1回だけ呼ぶ。
+]]
+function Costume.start()
+	Remotes.SetCostume.OnServerInvoke = choose
+	local function watch(player: Player)
+		player.CharacterAppearanceLoaded:Connect(function()
+			originals[player] = nil -- 出直すたびに、その時点のアバターを覚え直す
+			dressed[player] = nil
+			Costume.apply(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	PlayerData.loaded.Event:Connect(function(player: Player)
+		Costume.apply(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		originals[player] = nil
+		dressed[player] = nil
+	end)
+end
+
+return Costume
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="25">
       <Properties>
         <string name="Name">Daily</string>
         <string name="Source"><![CDATA[--!strict
@@ -1936,7 +2300,7 @@ return Daily
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="24">
+    <Item class="ModuleScript" referent="26">
       <Properties>
         <string name="Name">Economy</string>
         <string name="Source"><![CDATA[--!strict
@@ -1972,7 +2336,7 @@ return Economy
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="25">
+    <Item class="ModuleScript" referent="27">
       <Properties>
         <string name="Name">Followers</string>
         <string name="Source"><![CDATA[--!strict
@@ -2236,7 +2600,7 @@ return Followers
 ]]></string>
       </Properties>
     </Item>
-    <Item class="Script" referent="26">
+    <Item class="Script" referent="28">
       <Properties>
         <string name="Name">Main</string>
         <token name="RunContext">0</token>
@@ -2254,6 +2618,7 @@ local Followers = require(script.Parent.Followers)
 local Economy = require(script.Parent.Economy)
 local Daily = require(script.Parent.Daily)
 local Base = require(script.Parent.Base)
+local Costume = require(script.Parent.Costume)
 
 World.build()
 TargetService.start() -- 町ができてから相手を並べる
@@ -2265,11 +2630,12 @@ Followers.start()
 Economy.start()
 Daily.start()
 Base.start()
+Costume.start()
 PlayerData.start() -- 最後に読み込みを始める（ほかの準備ができてからプレイヤーを受け入れる）
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="27">
+    <Item class="ModuleScript" referent="29">
       <Properties>
         <string name="Name">Monetization</string>
         <string name="Source"><![CDATA[--!strict
@@ -2407,7 +2773,7 @@ return Monetization
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="28">
+    <Item class="ModuleScript" referent="30">
       <Properties>
         <string name="Name">PlayerData</string>
         <string name="Source"><![CDATA[--!strict
@@ -2521,6 +2887,7 @@ function PlayerData.sync(player: Player)
 	player:SetAttribute("BaseSlots", Rules.baseSlots(data))
 	player:SetAttribute("Breaks", data.breaks)
 	player:SetAttribute("BestCombo", data.bestCombo)
+	player:SetAttribute("Costume", data.costume)
 	for i in Config.Areas do
 		player:SetAttribute("Frag_" .. i, data.frags[tostring(i)] or 0)
 		player:SetAttribute("Boss_" .. i, data.bossBeaten[tostring(i)] == true)
@@ -2769,7 +3136,7 @@ return PlayerData
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="29">
+    <Item class="ModuleScript" referent="31">
       <Properties>
         <string name="Name">Scenery</string>
         <string name="Source"><![CDATA[--!strict
@@ -3158,7 +3525,7 @@ return Scenery
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="30">
+    <Item class="ModuleScript" referent="32">
       <Properties>
         <string name="Name">Shop</string>
         <string name="Source"><![CDATA[--!strict
@@ -3255,7 +3622,7 @@ return Shop
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="31">
+    <Item class="ModuleScript" referent="33">
       <Properties>
         <string name="Name">ShotService</string>
         <string name="Source"><![CDATA[--!strict
@@ -3435,7 +3802,7 @@ return ShotService
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="32">
+    <Item class="ModuleScript" referent="34">
       <Properties>
         <string name="Name">Slingshot</string>
         <string name="Source"><![CDATA[--!strict
@@ -3562,7 +3929,7 @@ return Slingshot
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="33">
+    <Item class="ModuleScript" referent="35">
       <Properties>
         <string name="Name">TargetService</string>
         <string name="Source"><![CDATA[--!strict
@@ -4041,7 +4408,7 @@ return TargetService
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="34">
+    <Item class="ModuleScript" referent="36">
       <Properties>
         <string name="Name">World</string>
         <string name="Source"><![CDATA[--!strict
@@ -4327,15 +4694,197 @@ return World
       </Properties>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="35">
+  <Item class="StarterPlayer" referent="37">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="36">
+    <Item class="StarterPlayerScripts" referent="38">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="39">
+        <Properties>
+          <string name="Name">CostumePicker</string>
+          <string name="Source"><![CDATA[--!strict
+-- 着がえの画面。はじめて遊ぶ人には最初に自動で開き、あとは右上の「着がえ」ボタンでいつでも開ける。
+-- 選べるのは Config.Costumes（ゴム太・パチ子）と「自分のアバター」。決めたらサーバーに頼んで着せてもらう。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local CostumePicker = {}
+
+local FONT = Enum.Font.FredokaOne
+local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Color3.fromRGB(40, 40, 70)
+
+--[[
+	角丸を付ける。
+	@param target 付ける先
+	@param radius 丸さ
+]]
+local function round(target: GuiObject, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = target
+end
+
+--[[
+	文字のラベルを作る。
+	@param props 設定するプロパティ
+	@return TextLabel
+]]
+local function label(props: { [string]: any }): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextScaled = true
+	l.TextColor3 = INK
+	for key, value in props do
+		(l :: any)[key] = value
+	end
+	return l
+end
+
+--[[
+	着がえの1枚のカード（色の見本・名前・説明・選ぶボタン）を作る。
+	@param parent 入れ物
+	@param x 左からの位置
+	@param title 名前
+	@param desc 説明
+	@param swatches 見本の色（帽子・服・ズボンなど）
+	@return 選ぶボタン
+]]
+local function card(parent: Frame, x: number, title: string, desc: string, swatches: { Color3 }): TextButton
+	local c = Instance.new("Frame")
+	c.Position = UDim2.fromOffset(x, 60)
+	c.Size = UDim2.fromOffset(200, 260)
+	c.BackgroundColor3 = WHITE
+	c.Parent = parent
+	round(c, 14)
+	-- 色の見本を縦に重ねて、小さな人形のように見せる（頭・服・下・足）
+	for i, color in swatches do
+		local block = Instance.new("Frame")
+		block.AnchorPoint = Vector2.new(0.5, 0)
+		block.Position = UDim2.new(0.5, 0, 0, 10 + (i - 1) * 24)
+		block.Size = UDim2.fromOffset(if i == 1 then 56 else 46, 22)
+		block.BackgroundColor3 = color
+		block.BorderSizePixel = 0
+		block.Parent = c
+		round(block, 6)
+	end
+	label({ Position = UDim2.fromOffset(10, 120), Size = UDim2.new(1, -20, 0, 34), Text = title, Parent = c })
+	label({ Position = UDim2.fromOffset(10, 156), Size = UDim2.new(1, -20, 0, 50), TextScaled = false, TextSize = 14, TextWrapped = true, Text = desc, TextColor3 = Color3.fromRGB(110, 110, 130), Parent = c })
+	local choose = Instance.new("TextButton")
+	choose.AnchorPoint = Vector2.new(0.5, 1)
+	choose.Position = UDim2.new(0.5, 0, 1, -10)
+	choose.Size = UDim2.new(1, -24, 0, 42)
+	choose.BackgroundColor3 = Color3.fromRGB(235, 80, 80)
+	choose.Font = FONT
+	choose.TextScaled = true
+	choose.TextColor3 = WHITE
+	choose.Text = "これにする"
+	choose.Parent = c
+	round(choose, 10)
+	return choose
+end
+
+--[[
+	着がえの画面と、右上の「着がえ」ボタンを作る。最初に1回だけ呼ぶ。
+	@param onChoose 選んだときに呼ぶ関数（key を渡す。サーバーへの依頼と、お知らせは呼んだ側が行う）
+]]
+function CostumePicker.init(onChoose: (string) -> ())
+	local player = Players.LocalPlayer
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CostumePicker"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 15
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local camera = workspace.CurrentCamera
+	local function rescale()
+		scale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.4, 1.2)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	rescale()
+
+	local openButton = Instance.new("TextButton")
+	openButton.AnchorPoint = Vector2.new(1, 0)
+	openButton.Position = UDim2.new(1, -8, 0, 8)
+	openButton.Size = UDim2.fromOffset(110, 38)
+	openButton.BackgroundColor3 = Color3.fromRGB(235, 80, 80)
+	openButton.Font = FONT
+	openButton.TextScaled = true
+	openButton.TextColor3 = WHITE
+	openButton.Text = "👕 着がえ"
+	openButton.Parent = gui
+	round(openButton, 10)
+
+	local panel = Instance.new("Frame")
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(680, 340)
+	panel.BackgroundColor3 = Color3.fromRGB(255, 245, 225)
+	panel.Visible = false
+	panel.Parent = gui
+	round(panel, 18)
+	label({ Position = UDim2.fromOffset(20, 10), Size = UDim2.new(1, -80, 0, 40), Text = "だれで遊ぶ？", Parent = panel })
+	local close = Instance.new("TextButton")
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -12, 0, 10)
+	close.Size = UDim2.fromOffset(40, 40)
+	close.BackgroundColor3 = Color3.fromRGB(160, 160, 170)
+	close.Font = FONT
+	close.TextScaled = true
+	close.TextColor3 = WHITE
+	close.Text = "×"
+	close.Parent = panel
+	round(close, 10)
+
+	local skin = Color3.fromRGB(245, 205, 170)
+	local x = 20
+	for _, costume in Config.Costumes do
+		-- いちばん上は帽子・髪の色（どちらも黒）
+		local button = card(panel, x, costume.name, costume.desc, { Color3.fromRGB(30, 30, 38), costume.shirt, costume.shorts, costume.shins or skin, costume.feet })
+		button.Activated:Connect(function()
+			panel.Visible = false
+			onChoose(costume.key)
+		end)
+		x += 220
+	end
+	local own = card(panel, x, "自分のアバター", "いつもの自分の姿で遊ぶ", { skin, Color3.fromRGB(120, 170, 230), Color3.fromRGB(90, 90, 110) })
+	own.Activated:Connect(function()
+		panel.Visible = false
+		onChoose(Config.OwnCostume)
+	end)
+
+	openButton.Activated:Connect(function()
+		panel.Visible = not panel.Visible
+	end)
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- はじめての人（まだ選んでいない人）には、読み込みが終わったら自動で開く
+	task.spawn(function()
+		while player:GetAttribute("Costume") == nil do
+			task.wait(0.5)
+		end
+		if player:GetAttribute("Costume") == "" then
+			panel.Visible = true
+		end
+	end)
+end
+
+return CostumePicker
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">Effects</string>
           <string name="Source"><![CDATA[--!strict
@@ -4795,7 +5344,7 @@ return Effects
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="38">
+      <Item class="LocalScript" referent="41">
         <Properties>
           <string name="Name">Main</string>
           <string name="Source"><![CDATA[--!strict
@@ -4819,6 +5368,7 @@ local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local SoundTester = require(script.Parent:WaitForChild("SoundTester"))
 local PullPose = require(script.Parent:WaitForChild("PullPose"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local CostumePicker = require(script.Parent:WaitForChild("CostumePicker"))
 
 local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {
@@ -4835,6 +5385,7 @@ local Remotes = {
 	DailyUpdated = RemotesFolder:WaitForChild("DailyUpdated") :: RemoteEvent,
 	DexUpdated = RemotesFolder:WaitForChild("DexUpdated") :: RemoteEvent,
 	RedeemCode = RemotesFolder:WaitForChild("RedeemCode") :: RemoteFunction,
+	SetCostume = RemotesFolder:WaitForChild("SetCostume") :: RemoteFunction,
 }
 
 local player = Players.LocalPlayer
@@ -5542,11 +6093,22 @@ Sounds.preload()
 Sounds.startMusic()
 SoundTester.init() -- Studio のときだけ「音テスト」ボタンを出す
 Tutorial.start(refs.hint, refs.tabs.upgrade)
+-- 着がえ：選んだらサーバーに着せてもらう
+CostumePicker.init(function(key: string)
+	local ok, message = Remotes.SetCostume:InvokeServer(key)
+	if ok then
+		Sounds.play("buy")
+		Effects.confetti(30)
+		Ui.toast(refs, message, Color3.fromRGB(235, 80, 80))
+	else
+		Ui.toast(refs, message)
+	end
+end)
 renderDex({})
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">PullPose</string>
           <string name="Source"><![CDATA[--!strict
@@ -5588,10 +6150,13 @@ local currentRatio = 0
 --[[
 	キャラクターが出るたびに、腕の関節を名前で探し直す（R15 のキャラクターだけ構えを付ける）。
 	@param character キャラクター
+	@param waitForArms 腕が読み込まれるまで待つなら true（出てきた直後だけ）
 ]]
-local function bind(character: Model)
+local function bind(character: Model, waitForArms: boolean?)
 	joints = {}
-	character:WaitForChild("RightUpperArm", 5)
+	if waitForArms then
+		character:WaitForChild("RightUpperArm", 5)
+	end
 	for key, name in { leftShoulder = "LeftShoulder", rightShoulder = "RightShoulder", rightElbow = "RightElbow" } do
 		for _, item in character:GetDescendants() do
 			if item.Name == name and (item:IsA("Motor6D") or item:IsA("AnimationConstraint")) then
@@ -5600,7 +6165,7 @@ local function bind(character: Model)
 			end
 		end
 	end
-	if not joints.leftShoulder or not joints.rightShoulder then
+	if waitForArms and (not joints.leftShoulder or not joints.rightShoulder) then
 		warn("[PullPose] 腕の関節が見つからないので、構えの動きは出ません（R6 のキャラクターかもしれません）")
 	end
 end
@@ -5702,6 +6267,10 @@ end
 	@param ammoSize 弾の大きさ
 ]]
 function PullPose.begin(ammoColor: Color3, ammoSize: number)
+	-- 着がえで体の部位が入れ替わっていることがあるので、関節を探し直す
+	if player.Character then
+		bind(player.Character)
+	end
 	active = true
 	blend = 0
 	removePouch()
@@ -5782,10 +6351,10 @@ function PullPose.init()
 		active = false
 		blend = 0
 		removePouch()
-		bind(character)
+		bind(character, true)
 	end)
 	if player.Character then
-		task.spawn(bind, player.Character)
+		task.spawn(bind, player.Character, true)
 	end
 end
 
@@ -5793,7 +6362,7 @@ return PullPose
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">SoundTester</string>
           <string name="Source"><![CDATA[--!strict
@@ -5837,11 +6406,11 @@ function SoundTester.init()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 20
 
-	-- 右上の「音テスト」ボタン（押すとパネルが開く）
+	-- 右上（「着がえ」の下）の「音テスト」ボタン（押すとパネルが開く）
 	local toggle = Instance.new("TextButton")
 	toggle.Name = "Toggle"
 	toggle.AnchorPoint = Vector2.new(1, 0)
-	toggle.Position = UDim2.new(1, -8, 0, 8)
+	toggle.Position = UDim2.new(1, -8, 0, 52)
 	toggle.Size = UDim2.fromOffset(110, 36)
 	toggle.Text = "🔊 音テスト"
 	toggle.TextScaled = true
@@ -5854,7 +6423,7 @@ function SoundTester.init()
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(1, 0)
-	panel.Position = UDim2.new(1, -8, 0, 50)
+	panel.Position = UDim2.new(1, -8, 0, 94)
 	panel.Size = UDim2.fromOffset(170, 34 * #ENTRIES + 8)
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 	panel.BackgroundTransparency = 0.15
@@ -5901,7 +6470,7 @@ return SoundTester
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">Sounds</string>
           <string name="Source"><![CDATA[--!strict
@@ -6141,7 +6710,7 @@ return Sounds
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">Tutorial</string>
           <string name="Source"><![CDATA[--!strict
@@ -6272,7 +6841,7 @@ return Tutorial
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">Ui</string>
           <string name="Source"><![CDATA[--!strict

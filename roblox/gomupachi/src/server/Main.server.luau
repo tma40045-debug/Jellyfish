@@ -12,6 +12,7 @@ local Followers = require(script.Parent.Followers)
 local Economy = require(script.Parent.Economy)
 local Daily = require(script.Parent.Daily)
 local Base = require(script.Parent.Base)
+local Costume = require(script.Parent.Costume)
 
 World.build()
 TargetService.start() -- 町ができてから相手を並べる
@@ -23,4 +24,5 @@ Followers.start()
 Economy.start()
 Daily.start()
 Base.start()
+Costume.start()
 PlayerData.start() -- 最後に読み込みを始める（ほかの準備ができてからプレイヤーを受け入れる）

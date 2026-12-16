@@ -37,10 +37,13 @@ local currentRatio = 0
 --[[
 	キャラクターが出るたびに、腕の関節を名前で探し直す（R15 のキャラクターだけ構えを付ける）。
 	@param character キャラクター
+	@param waitForArms 腕が読み込まれるまで待つなら true（出てきた直後だけ）
 ]]
-local function bind(character: Model)
+local function bind(character: Model, waitForArms: boolean?)
 	joints = {}
-	character:WaitForChild("RightUpperArm", 5)
+	if waitForArms then
+		character:WaitForChild("RightUpperArm", 5)
+	end
 	for key, name in { leftShoulder = "LeftShoulder", rightShoulder = "RightShoulder", rightElbow = "RightElbow" } do
 		for _, item in character:GetDescendants() do
 			if item.Name == name and (item:IsA("Motor6D") or item:IsA("AnimationConstraint")) then
@@ -49,7 +52,7 @@ local function bind(character: Model)
 			end
 		end
 	end
-	if not joints.leftShoulder or not joints.rightShoulder then
+	if waitForArms and (not joints.leftShoulder or not joints.rightShoulder) then
 		warn("[PullPose] 腕の関節が見つからないので、構えの動きは出ません（R6 のキャラクターかもしれません）")
 	end
 end
@@ -151,6 +154,10 @@ end
 	@param ammoSize 弾の大きさ
 ]]
 function PullPose.begin(ammoColor: Color3, ammoSize: number)
+	-- 着がえで体の部位が入れ替わっていることがあるので、関節を探し直す
+	if player.Character then
+		bind(player.Character)
+	end
 	active = true
 	blend = 0
 	removePouch()
@@ -231,10 +238,10 @@ function PullPose.init()
 		active = false
 		blend = 0
 		removePouch()
-		bind(character)
+		bind(character, true)
 	end)
 	if player.Character then
-		task.spawn(bind, player.Character)
+		task.spawn(bind, player.Character, true)
 	end
 end
 

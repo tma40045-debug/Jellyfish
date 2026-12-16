@@ -31,6 +31,7 @@ export type Data = {
 	missionProgress: { number },
 	missionDone: { boolean },
 	codes: { [string]: boolean }, -- 使ったコード
+	costume: string, -- 着がえ（Config.Costumes の key か "own"。"" はまだ選んでいない）
 }
 
 -- 乱数を返す関数（0以上1未満）。テストでは決まった値を返す関数に差し替える
@@ -71,6 +72,7 @@ function Rules.newData(): Data
 		missionProgress = {},
 		missionDone = {},
 		codes = {},
+		costume = "",
 	}
 end
 
@@ -129,6 +131,9 @@ function Rules.normalize(saved: any): Data
 				end
 			end
 		end
+	end
+	if type(saved.costume) == "string" and Rules.validCostume(saved.costume) then
+		data.costume = saved.costume
 	end
 	data.loginDay = math.floor(num(saved.loginDay, 0, 0, 1e7))
 	data.streak = math.floor(num(saved.streak, 0, 0, 1e6))
@@ -586,6 +591,19 @@ function Rules.offlineBonus(data: Data, now: number): (number, number)
 	end
 	local seconds = math.min(now - data.lastSeen, Config.OfflineCapHours * 3600)
 	return math.floor(Rules.coinsPerSecond(data) * seconds * Config.OfflineRate), seconds
+end
+
+---------------------------------------------------------------------------
+-- 着がえ
+---------------------------------------------------------------------------
+
+--[[
+	選べる着がえか（「自分のアバター」も選べる）。
+	@param key 着がえの key
+	@return 選べるなら true
+]]
+function Rules.validCostume(key: string): boolean
+	return key == Config.OwnCostume or Config.findCostume(key) ~= nil
 end
 
 ---------------------------------------------------------------------------

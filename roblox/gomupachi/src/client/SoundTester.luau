@@ -39,11 +39,11 @@ function SoundTester.init()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 20
 
-	-- 右上の「音テスト」ボタン（押すとパネルが開く）
+	-- 右上（「着がえ」の下）の「音テスト」ボタン（押すとパネルが開く）
 	local toggle = Instance.new("TextButton")
 	toggle.Name = "Toggle"
 	toggle.AnchorPoint = Vector2.new(1, 0)
-	toggle.Position = UDim2.new(1, -8, 0, 8)
+	toggle.Position = UDim2.new(1, -8, 0, 52)
 	toggle.Size = UDim2.fromOffset(110, 36)
 	toggle.Text = "🔊 音テスト"
 	toggle.TextScaled = true
@@ -56,7 +56,7 @@ function SoundTester.init()
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(1, 0)
-	panel.Position = UDim2.new(1, -8, 0, 50)
+	panel.Position = UDim2.new(1, -8, 0, 94)
 	panel.Size = UDim2.fromOffset(170, 34 * #ENTRIES + 8)
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 	panel.BackgroundTransparency = 0.15

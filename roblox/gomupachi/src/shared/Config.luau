@@ -295,6 +295,57 @@ Config.ShinyChance = 0.05 -- ジャスト「かつ」弱点でとどめを刺し
 Config.ShinyMultiplier = 3
 
 ---------------------------------------------------------------------------
+-- 着がえ（昭和はじめの子どもになって遊ぶ）
+---------------------------------------------------------------------------
+
+export type Costume = {
+	key: string,
+	name: string,
+	desc: string,
+	shirt: Color3, -- 胴（シャツ・ブラウス）
+	shorts: Color3, -- 腰と太もも（半ズボン・スカート）
+	shins: Color3?, -- すね（nil なら肌の色＝素足）
+	feet: Color3, -- 足（下駄・くつ）
+	arms: Color3?, -- 腕（nil なら肌の色＝そで無し）
+}
+
+Config.Costumes = {
+	{
+		key = "boy",
+		name = "ゴム太",
+		desc = "学生帽に絆創膏、風呂敷マントのガキ大将",
+		shirt = Color3.fromRGB(245, 245, 240),
+		shorts = Color3.fromRGB(40, 50, 90),
+		feet = Color3.fromRGB(150, 105, 65),
+	},
+	{
+		key = "girl",
+		name = "パチ子",
+		desc = "赤いリボンのおかっぱと、吊りスカートのしっかり者",
+		shirt = Color3.fromRGB(250, 250, 250),
+		shorts = Color3.fromRGB(200, 45, 55),
+		shins = Color3.fromRGB(250, 250, 250),
+		feet = Color3.fromRGB(170, 40, 45),
+		arms = Color3.fromRGB(250, 250, 250),
+	},
+}
+Config.OwnCostume = "own" -- 自分のアバターのまま遊ぶ
+
+--[[
+	key から着がえの設定を探す。
+	@param key 着がえの key
+	@return 設定。無ければ nil
+]]
+function Config.findCostume(key: string): Costume?
+	for _, costume in Config.Costumes do
+		if costume.key == key then
+			return costume
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------------
 -- はじめての人向け（最初の1分で「気持ちいい」を味わってもらう）
 ---------------------------------------------------------------------------
 
