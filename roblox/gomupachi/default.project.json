@@ -1,0 +1,32 @@
+{
+  "name": "Gomupachi",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "PullStart": { "$className": "RemoteEvent" },
+        "Shoot": { "$className": "RemoteEvent" },
+        "ShotFired": { "$className": "RemoteEvent" },
+        "ShotResult": { "$className": "RemoteEvent" },
+        "TargetBroken": { "$className": "RemoteEvent" },
+        "Reward": { "$className": "RemoteEvent" },
+        "NakamaUpdated": { "$className": "RemoteEvent" },
+        "Notify": { "$className": "RemoteEvent" },
+        "Buy": { "$className": "RemoteFunction" },
+        "Teleport": { "$className": "RemoteFunction" }
+      }
+    },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
+    }
+  }
+}

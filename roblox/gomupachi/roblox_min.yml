@@ -1,0 +1,27 @@
+# selene 用の最小限の Roblox 標準ライブラリ定義。
+# 本来は `std = "roblox"` を使うが、API ダンプを取得できない環境でも lint できるように用意している。
+---
+base: luau
+globals:
+  game: { any: true }
+  workspace: { any: true }
+  script: { any: true }
+  Instance: { any: true }
+  Vector2: { any: true }
+  Vector3: { any: true }
+  CFrame: { any: true }
+  Color3: { any: true }
+  ColorSequence: { any: true }
+  NumberSequence: { any: true }
+  NumberRange: { any: true }
+  UDim: { any: true }
+  UDim2: { any: true }
+  TweenInfo: { any: true }
+  Random: { any: true }
+  Enum: { any: true }
+  task: { any: true }
+  typeof: { any: true }
+  warn: { any: true }
+  NumberSequenceKeypoint: { any: true }
+  ColorSequenceKeypoint: { any: true }
+  RaycastParams: { any: true }

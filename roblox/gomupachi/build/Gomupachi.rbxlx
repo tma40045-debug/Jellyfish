@@ -1,0 +1,4981 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="0">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="1">
+      <Properties>
+        <string name="Name">Remotes</string>
+      </Properties>
+      <Item class="RemoteFunction" referent="2">
+        <Properties>
+          <string name="Name">Buy</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="3">
+        <Properties>
+          <string name="Name">NakamaUpdated</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="4">
+        <Properties>
+          <string name="Name">Notify</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="5">
+        <Properties>
+          <string name="Name">PullStart</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="6">
+        <Properties>
+          <string name="Name">Reward</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="7">
+        <Properties>
+          <string name="Name">Shoot</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="8">
+        <Properties>
+          <string name="Name">ShotFired</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="9">
+        <Properties>
+          <string name="Name">ShotResult</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="10">
+        <Properties>
+          <string name="Name">TargetBroken</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteFunction" referent="11">
+        <Properties>
+          <string name="Name">Teleport</string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="12">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">Ballistics</string>
+          <string name="Source"><![CDATA[--!strict
+-- 弾の飛び方（放物線）の計算。サーバーの当たり判定と、手元の見た目・ねらいの点線の両方で同じ式を使う。
+-- 同じ式を使うことで「見えた通りに当たる」ようにしている。
+
+local Config = require(script.Parent:WaitForChild("Config"))
+
+local Ballistics = {}
+
+local GRAVITY = Vector3.new(0, -Config.ShotGravity, 0)
+
+--[[
+	撃ち出す点からねらう点へ向けた、最初の速さと向き（速度ベクトル）を決める。
+	まっすぐの向きに少しだけ上向きを足して、遠くをねらうと山なりに飛ぶようにする。
+	@param origin 撃ち出す点
+	@param aim ねらう点
+	@param speedFactor ゲージで決まる速さの割合（0〜1）
+	@return 速度ベクトル
+]]
+function Ballistics.launchVelocity(origin: Vector3, aim: Vector3, speedFactor: number): Vector3
+	local offset = aim - origin
+	local direction = if offset.Magnitude > 0.01 then offset.Unit else Vector3.new(0, 0, -1)
+	local speed = Config.ShotSpeed * speedFactor
+	-- ねらう点までの距離に合わせて、重力で落ちるぶんを上に補う（近くはほぼまっすぐ）。
+	-- ただし上向きは「速さの7割」まで。弱く引いたまま遠くをねらうと、届かずに手前に落ちる
+	local flightTime = offset.Magnitude / speed
+	local lift = math.min(0.5 * Config.ShotGravity * flightTime, speed * 0.7)
+	return direction * speed + Vector3.new(0, lift, 0)
+end
+
+--[[
+	撃ってから t 秒後の弾の位置。
+	@param origin 撃ち出す点
+	@param velocity 最初の速度ベクトル
+	@param t 経過秒数
+	@return 位置
+]]
+function Ballistics.positionAt(origin: Vector3, velocity: Vector3, t: number): Vector3
+	return origin + velocity * t + GRAVITY * (0.5 * t * t)
+end
+
+--[[
+	撃ち出す点（右手の少し前）。キャラクターの体の向きから決める。
+	@param root キャラクターの HumanoidRootPart
+	@param aim ねらう点
+	@return 撃ち出す点
+]]
+function Ballistics.muzzle(root: BasePart, aim: Vector3): Vector3
+	local flat = Vector3.new(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
+	local forward = if flat.Magnitude > 0.01 then flat.Unit else root.CFrame.LookVector
+	return root.Position + Vector3.new(0, 1.6, 0) + forward * 2
+end
+
+return Ballistics
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[--!strict
+-- ゲームの数値をすべてここに集めた設定モジュール。
+-- バランスを変えたいときはこのファイルだけを直す（企画書「スリングショット・弾・強化の数値」と対応）。
+-- Roblox の外でもテストできるよう、Vector3 などは使わず数字の配列で書く（大きさ = { 横, 高さ, 奥行き }）。
+
+local Config = {}
+
+---------------------------------------------------------------------------
+-- 引っぱりゲージ（ゴム）
+---------------------------------------------------------------------------
+
+Config.PullTime = 1.1 -- ゲージがいっぱい（1.0）になるまでの秒数
+Config.JustMin = 0.84 -- ここから…
+Config.JustMax = 0.97 -- …ここまでで離すと「ジャスト！」
+Config.JustBonus = 1.3 -- ジャストのときの威力の倍率
+Config.SnapAt = 1.32 -- ゲージがここを超えるまで引き続けると、ゴムが「バチン！」と切れる
+Config.SnapStun = 1.6 -- ゴムが切れたあと撃てない秒数
+Config.MinPower = 0.45 -- ほとんど引かずに離したときの威力の割合
+
+---------------------------------------------------------------------------
+-- 弾の飛び方（見た目と当たり判定の両方で同じ数字を使う）
+---------------------------------------------------------------------------
+
+Config.ShotSpeed = 150 -- ゲージいっぱいのときの初速（スタッド/秒）
+Config.ShotGravity = 70 -- 弾にかかる重力（Roblox の標準 196 より弱くして、ねらいやすくする）
+Config.ShotMaxTime = 2.5 -- これより長く飛んだ弾は消す（秒）
+Config.WeakMultiplier = 3 -- 弱点に当てたときのダメージ倍率
+Config.ChainDamage = 0.5 -- 下の相手が壊れたとき、上に乗っていた相手が受けるダメージ（最大体力に対する割合）
+Config.ComboWindow = 3 -- この秒数以内に次を壊すと、コンボがつながる
+
+-- コンボの数で決まるランク（多い順に調べる）
+Config.ComboRanks = {
+	{ combo = 12, rank = "S" },
+	{ combo = 8, rank = "A" },
+	{ combo = 5, rank = "B" },
+	{ combo = 3, rank = "C" },
+	{ combo = 1, rank = "D" },
+}
+
+---------------------------------------------------------------------------
+-- エリア（怪獣の住みかに近いほど、町がカチコチ）
+---------------------------------------------------------------------------
+
+export type TargetKind = {
+	name: string,
+	shape: string, -- "block" / "cylinder" / "ball" / "disc"（平たい円柱）
+	size: { number }, -- { 横, 高さ, 奥行き }（スタッド）
+	color: Color3,
+	material: string, -- Enum.Material の名前
+}
+
+export type Area = {
+	name: string,
+	hp: number, -- ふつうの相手の体力
+	ammo: number, -- 必要な弾の強さ（弾の段階）。これより弱い弾は「カキン！」と跳ね返される
+	cps: number, -- このエリアのなかま（ふつう）が1秒に稼ぐコイン
+	fragment: string, -- 壊すと手に入る欠片の名前（次の弾の材料）
+	tint: Color3, -- 地面の色
+	targets: { TargetKind },
+	boss: TargetKind,
+	nakama: { string }, -- 出てくるなかまの名前（レア度ごとに1つ。ふつう・レア・エピック・伝説）
+}
+
+Config.Areas = {
+	{
+		name = "土管の空き地",
+		hp = 3,
+		ammo = 1,
+		cps = 1,
+		fragment = "とうふの欠片",
+		tint = Color3.fromRGB(120, 190, 90),
+		targets = {
+			{ name = "カチコチ豆腐", shape = "block", size = { 4, 3, 4 }, color = Color3.fromRGB(245, 245, 235), material = "SmoothPlastic" },
+			{ name = "カチコチプリン", shape = "cylinder", size = { 3.5, 3, 3.5 }, color = Color3.fromRGB(250, 215, 90), material = "SmoothPlastic" },
+			{ name = "カチコチこんにゃく", shape = "block", size = { 4, 2, 3 }, color = Color3.fromRGB(130, 125, 130), material = "SmoothPlastic" },
+		},
+		boss = { name = "巨大プリン", shape = "cylinder", size = { 12, 10, 12 }, color = Color3.fromRGB(250, 205, 70), material = "SmoothPlastic" },
+		nakama = { "ぷるとうふ", "ぷりんちゃん", "こんにゃっこ", "キングプリン" },
+	},
+	{
+		name = "駄菓子屋通り",
+		hp = 30,
+		ammo = 2,
+		cps = 8,
+		fragment = "せんべいの欠片",
+		tint = Color3.fromRGB(215, 185, 120),
+		targets = {
+			{ name = "カチコチせんべい", shape = "disc", size = { 4, 1, 4 }, color = Color3.fromRGB(200, 140, 70), material = "Slate" },
+			{ name = "カチコチラムネ瓶", shape = "cylinder", size = { 2, 5, 2 }, color = Color3.fromRGB(120, 210, 255), material = "Glass" },
+			{ name = "カチコチ植木鉢", shape = "cylinder", size = { 3.5, 3, 3.5 }, color = Color3.fromRGB(205, 110, 70), material = "Slate" },
+		},
+		boss = { name = "めんこ大将", shape = "block", size = { 14, 12, 2 }, color = Color3.fromRGB(230, 70, 70), material = "SmoothPlastic" },
+		nakama = { "パリせん", "ラムネっ子", "うえきばち丸", "めんこマスター" },
+	},
+	{
+		name = "商店街",
+		hp = 300,
+		ammo = 3,
+		cps = 60,
+		fragment = "木の欠片",
+		tint = Color3.fromRGB(170, 170, 180),
+		targets = {
+			{ name = "カチコチ木箱", shape = "block", size = { 4, 4, 4 }, color = Color3.fromRGB(170, 120, 70), material = "Wood" },
+			{ name = "カチコチ看板", shape = "block", size = { 6, 4, 1 }, color = Color3.fromRGB(240, 220, 90), material = "Wood" },
+			{ name = "カチコチブロック塀", shape = "block", size = { 8, 4, 1.5 }, color = Color3.fromRGB(180, 180, 175), material = "Concrete" },
+		},
+		boss = { name = "ちんどん屋ロボ", shape = "block", size = { 10, 14, 8 }, color = Color3.fromRGB(240, 90, 160), material = "Metal" },
+		nakama = { "きばこん", "かんばんくん", "へいちゃん", "ちんどんロボ" },
+	},
+	{
+		name = "工事現場",
+		hp = 3000,
+		ammo = 4,
+		cps = 450,
+		fragment = "レンガの欠片",
+		tint = Color3.fromRGB(190, 150, 100),
+		targets = {
+			{ name = "カチコチレンガ", shape = "block", size = { 5, 2.5, 2.5 }, color = Color3.fromRGB(180, 80, 60), material = "Brick" },
+			{ name = "カチコチ土管", shape = "cylinder", size = { 4, 6, 4 }, color = Color3.fromRGB(150, 150, 160), material = "Concrete" },
+			{ name = "カチコチドラム缶", shape = "cylinder", size = { 3, 4.5, 3 }, color = Color3.fromRGB(60, 120, 200), material = "Metal" },
+		},
+		boss = { name = "ショベルカーくん", shape = "block", size = { 16, 10, 10 }, color = Color3.fromRGB(250, 190, 40), material = "Metal" },
+		nakama = { "レンガっち", "どかんぼう", "ドラムくん", "ショベル親分" },
+	},
+	{
+		name = "銭湯と港",
+		hp = 30000,
+		ammo = 5,
+		cps = 3400,
+		fragment = "鉄の欠片",
+		tint = Color3.fromRGB(120, 170, 210),
+		targets = {
+			{ name = "カチコチタイル", shape = "block", size = { 4, 4, 1 }, color = Color3.fromRGB(200, 235, 245), material = "SmoothPlastic" },
+			{ name = "カチコチコンテナ", shape = "block", size = { 8, 4, 4 }, color = Color3.fromRGB(200, 70, 50), material = "DiamondPlate" },
+			{ name = "カチコチいかり", shape = "block", size = { 3, 5, 1 }, color = Color3.fromRGB(80, 80, 90), material = "Metal" },
+		},
+		boss = { name = "番台ガニ", shape = "ball", size = { 14, 14, 14 }, color = Color3.fromRGB(240, 100, 70), material = "SmoothPlastic" },
+		nakama = { "タイルん", "コンテナーズ", "いかり坊", "ばんだいガニ" },
+	},
+	{
+		name = "町工場",
+		hp = 300000,
+		ammo = 6,
+		cps = 25000,
+		fragment = "鋼の欠片",
+		tint = Color3.fromRGB(140, 140, 150),
+		targets = {
+			{ name = "カチコチ鉄骨", shape = "block", size = { 8, 1.5, 1.5 }, color = Color3.fromRGB(110, 110, 120), material = "Metal" },
+			{ name = "カチコチ金庫", shape = "block", size = { 4, 5, 4 }, color = Color3.fromRGB(70, 75, 85), material = "DiamondPlate" },
+			{ name = "カチコチ自動販売機", shape = "block", size = { 4, 7, 3 }, color = Color3.fromRGB(230, 50, 60), material = "Metal" },
+		},
+		boss = { name = "プレス機ゴリラ", shape = "block", size = { 14, 16, 10 }, color = Color3.fromRGB(90, 90, 100), material = "DiamondPlate" },
+		nakama = { "てっこつマン", "きんこさん", "じはんきくん", "プレスゴリラ" },
+	},
+	{
+		name = "お城",
+		hp = 3000000,
+		ammo = 7,
+		cps = 190000,
+		fragment = "よろいの欠片",
+		tint = Color3.fromRGB(150, 160, 130),
+		targets = {
+			{ name = "カチコチ石垣", shape = "block", size = { 6, 4, 4 }, color = Color3.fromRGB(150, 145, 135), material = "Cobblestone" },
+			{ name = "カチコチよろい", shape = "block", size = { 3, 5, 2 }, color = Color3.fromRGB(60, 60, 80), material = "Metal" },
+			{ name = "カチコチ大太鼓", shape = "cylinder", size = { 5, 4, 5 }, color = Color3.fromRGB(180, 60, 40), material = "Wood" },
+		},
+		boss = { name = "からくり武者", shape = "block", size = { 10, 18, 8 }, color = Color3.fromRGB(50, 50, 70), material = "Metal" },
+		nakama = { "いしがき丸", "よろい侍", "どんどこ", "からくり大将" },
+	},
+	{
+		name = "黄金御殿",
+		hp = 30000000,
+		ammo = 8,
+		cps = 1400000,
+		fragment = "金の欠片",
+		tint = Color3.fromRGB(230, 200, 110),
+		targets = {
+			{ name = "カチコチ金のまねきねこ", shape = "block", size = { 3, 4, 3 }, color = Color3.fromRGB(255, 210, 60), material = "Foil" },
+			{ name = "カチコチ金のしゃちほこ", shape = "block", size = { 2, 5, 4 }, color = Color3.fromRGB(255, 200, 50), material = "Foil" },
+			{ name = "カチコチ小判の山", shape = "disc", size = { 5, 1.5, 5 }, color = Color3.fromRGB(250, 220, 80), material = "Foil" },
+		},
+		boss = { name = "黄金だるま", shape = "ball", size = { 16, 16, 16 }, color = Color3.fromRGB(255, 205, 40), material = "Foil" },
+		nakama = { "まねきん", "しゃちっこ", "こばんちゃん", "おうごんだるま" },
+	},
+	{
+		name = "氷の山",
+		hp = 300000000,
+		ammo = 9,
+		cps = 10700000,
+		fragment = "万年氷の欠片",
+		tint = Color3.fromRGB(220, 240, 255),
+		targets = {
+			{ name = "カチコチ氷の巨像", shape = "block", size = { 4, 8, 3 }, color = Color3.fromRGB(180, 230, 255), material = "Ice" },
+			{ name = "カチコチつらら", shape = "cylinder", size = { 1.5, 7, 1.5 }, color = Color3.fromRGB(200, 240, 255), material = "Ice" },
+			{ name = "カチコチ雪玉", shape = "ball", size = { 4, 4, 4 }, color = Color3.fromRGB(250, 250, 255), material = "Snow" },
+		},
+		boss = { name = "雪だるま将軍", shape = "ball", size = { 18, 18, 18 }, color = Color3.fromRGB(245, 250, 255), material = "Snow" },
+		nakama = { "こおりん", "つららっこ", "ゆきまる", "ゆきだるま将軍" },
+	},
+	{
+		name = "ダイヤ火山",
+		hp = 3000000000,
+		ammo = 10,
+		cps = 80000000,
+		fragment = "ダイヤの欠片",
+		tint = Color3.fromRGB(90, 60, 70),
+		targets = {
+			{ name = "ダイヤの岩", shape = "ball", size = { 5, 5, 5 }, color = Color3.fromRGB(150, 240, 255), material = "Glass" },
+			{ name = "ダイヤの結晶", shape = "block", size = { 2, 7, 2 }, color = Color3.fromRGB(200, 250, 255), material = "Glass" },
+			{ name = "ダイヤの柱", shape = "cylinder", size = { 3, 9, 3 }, color = Color3.fromRGB(130, 220, 255), material = "Glass" },
+		},
+		boss = { name = "カチコチ怪獣", shape = "block", size = { 18, 24, 14 }, color = Color3.fromRGB(110, 230, 255), material = "Glass" },
+		nakama = { "ダイヤっこ", "けっしょうくん", "ダイヤばしら", "元・カチコチ怪獣" },
+	},
+}
+
+Config.TargetsPerArea = 12 -- 1つのエリアに並ぶ相手の数（ボスは別）
+Config.RespawnSeconds = 4 -- 壊れた相手がまた出てくるまでの秒数
+Config.BossHpMultiplier = 40 -- ボスの体力は、そのエリアのふつうの相手の何倍か
+Config.BossRespawnSeconds = 30
+Config.BossFragments = 20 -- ボスを倒したときにもらえる欠片の数
+Config.CoinsPerHp = 2 -- 壊したときにもらえるコイン = 体力 × この数
+Config.SkillBonus = 1.5 -- ジャストか弱点でとどめを刺すと、コインがこの倍率になる
+
+---------------------------------------------------------------------------
+-- 弾（段階が上がるほど硬い相手を壊せる）
+---------------------------------------------------------------------------
+
+export type Ammo = {
+	name: string,
+	power: number, -- 1発の威力
+	cost: number, -- 駄菓子屋の値段（コイン）
+	craft: { area: number, count: number }?, -- 作るのに要る欠片（どのエリアの欠片を何個）
+	color: Color3,
+	size: number, -- 見た目の大きさ（スタッド）
+}
+
+Config.Ammo = {
+	{ name = "小石", power = 1, cost = 0, color = Color3.fromRGB(150, 145, 140), size = 0.8 },
+	{ name = "BB弾", power = 8, cost = 37500, color = Color3.fromRGB(255, 240, 90), size = 0.6 },
+	{ name = "銀玉", power = 60, cost = 1200000, color = Color3.fromRGB(210, 215, 225), size = 0.7 },
+	{ name = "ビー玉", power = 450, cost = 11200000, color = Color3.fromRGB(110, 210, 255), size = 0.9 },
+	{ name = "レンガ弾", power = 3400, cost = 1.8e8, craft = { area = 4, count = 40 }, color = Color3.fromRGB(180, 80, 60), size = 1 },
+	{ name = "鉄球", power = 25000, cost = 2.1e9, craft = { area = 5, count = 40 }, color = Color3.fromRGB(90, 90, 100), size = 1 },
+	{ name = "鋼球", power = 190000, cost = 3e10, craft = { area = 6, count = 40 }, color = Color3.fromRGB(160, 170, 185), size = 1 },
+	{ name = "よろい玉", power = 1400000, cost = 4.8e11, craft = { area = 7, count = 40 }, color = Color3.fromRGB(60, 60, 80), size = 1.1 },
+	{ name = "金の玉", power = 10700000, cost = 8.64e12, craft = { area = 8, count = 40 }, color = Color3.fromRGB(255, 210, 60), size = 1.1 },
+	{ name = "万年氷の弾", power = 80000000, cost = 1.44e14, craft = { area = 9, count = 40 }, color = Color3.fromRGB(190, 240, 255), size = 1.2 },
+}
+
+---------------------------------------------------------------------------
+-- スリングショット本体（Y字のフレーム）とゴム
+---------------------------------------------------------------------------
+
+export type Frame = { name: string, multiplier: number, interval: number, cost: number, color: Color3, material: string }
+
+Config.Frames = {
+	{ name = "木の枝", multiplier = 1, interval = 1.0, cost = 0, color = Color3.fromRGB(140, 95, 55), material = "Wood" },
+	{ name = "針金", multiplier = 2, interval = 0.95, cost = 72000, color = Color3.fromRGB(170, 170, 175), material = "Metal" },
+	{ name = "プラスチック", multiplier = 4, interval = 0.9, cost = 2250000, color = Color3.fromRGB(255, 110, 150), material = "SmoothPlastic" },
+	{ name = "竹", multiplier = 8, interval = 0.85, cost = 31500000, color = Color3.fromRGB(120, 190, 90), material = "Wood" },
+	{ name = "鉄", multiplier = 16, interval = 0.8, cost = 3.6e8, color = Color3.fromRGB(110, 115, 125), material = "Metal" },
+	{ name = "カーボン", multiplier = 32, interval = 0.7, cost = 5e9, color = Color3.fromRGB(40, 40, 45), material = "SmoothPlastic" },
+	{ name = "金", multiplier = 64, interval = 0.6, cost = 1e11, color = Color3.fromRGB(255, 205, 50), material = "Foil" },
+	{ name = "ダイヤ", multiplier = 128, interval = 0.5, cost = 2.16e12, color = Color3.fromRGB(150, 240, 255), material = "Glass" },
+}
+
+Config.RubberStep = 0.25 -- ゴムを1段階強くするごとに増える威力の割合
+Config.RubberMax = 25
+Config.RubberBaseCost = 300
+Config.RubberCostGrowth = 1.7
+
+---------------------------------------------------------------------------
+-- なかま（壊した相手の中から出てくる。秘密基地でコインを稼ぐ）
+---------------------------------------------------------------------------
+
+Config.NakamaChance = 0.08 -- ふつうの相手を壊したときに、なかまが出る確率
+Config.SkillNakamaChance = 0.15 -- ジャストか弱点でとどめを刺したときの確率
+Config.BaseSlots = 6 -- 秘密基地で一緒に稼げるなかまの数（最初）
+Config.MaxNakama = 80 -- 持てるなかまの最大数（超えたら弱い子から自然に旅立つ）
+Config.FollowNakama = 3 -- 後ろについてくるなかまの数
+Config.OfflineCapHours = 8 -- いない間に稼げる時間の上限
+Config.OfflineRate = 0.5 -- いない間は、いるときの半分だけ稼ぐ
+
+export type Rarity = { name: string, weight: number, multiplier: number, color: Color3 }
+
+Config.Rarities = {
+	{ name = "ふつう", weight = 62, multiplier = 1, color = Color3.fromRGB(200, 200, 200) },
+	{ name = "レア", weight = 27, multiplier = 3, color = Color3.fromRGB(90, 170, 255) },
+	{ name = "エピック", weight = 9, multiplier = 10, color = Color3.fromRGB(190, 100, 255) },
+	{ name = "伝説", weight = 2, multiplier = 40, color = Color3.fromRGB(255, 200, 40) },
+}
+Config.SkillRarityBoost = 2 -- ジャストか弱点でとどめを刺すと、レア以上の重みがこの倍になる
+Config.ShinyChance = 0.05 -- ジャスト「かつ」弱点でとどめを刺したとき、きらきらのなかまになる確率
+Config.ShinyMultiplier = 3
+
+---------------------------------------------------------------------------
+-- Robux の商品（ID が 0 のものは売らない。作ったら ID を入れる）
+---------------------------------------------------------------------------
+
+Config.GamePasses = {
+	{ key = "coins2x", id = 0, name = "コイン2倍", price = 99, desc = "壊したときと、なかまが稼ぐコインがずっと2倍" },
+	{ key = "base4", id = 0, name = "秘密基地の拡張", price = 99, desc = "一緒に稼げるなかまが +4" },
+	{ key = "gold", id = 0, name = "金のスリングショット", price = 79, desc = "見た目が金色になって、弾の跡が光る" },
+}
+
+Config.Products = {
+	{ key = "coinsSmall", id = 0, name = "コインパック 小", price = 29, desc = "今のエリアで約10分ぶんのコイン", minutes = 10 },
+	{ key = "coinsLarge", id = 0, name = "コインパック 大", price = 199, desc = "今のエリアで約1時間ぶんのコイン", minutes = 60 },
+}
+
+--[[
+	key からゲームパスの設定を探す。
+	@param key パスの key
+	@return 設定。無ければ nil
+]]
+function Config.findPass(key: string): any?
+	for _, pass in Config.GamePasses do
+		if pass.key == key then
+			return pass
+		end
+	end
+	return nil
+end
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">DataLock</string>
+          <string name="Source"><![CDATA[--!strict
+-- セーブデータの「使用中ロック」のルール。
+-- 同じアカウントで2つのサーバーに同時に入ったとき、古いデータで新しいデータを上書きしないようにする。
+-- DataStore の UpdateAsync の中で使う純粋な関数だけを置き、Roblox の外でもテストできるようにしている。
+--
+-- 保存する形: { data = プレイヤーデータ, lock = { server = サーバーID, time = 最後に書いた時刻 } | nil }
+
+local DataLock = {}
+
+-- これより長く更新されていないロックは「落ちたサーバーの置き忘れ」とみなして奪ってよい（秒）。
+-- 自動保存（5分ごと）でロックの時刻を更新するので、その2回ぶんより長くしておく。
+DataLock.STALE_SECONDS = 15 * 60
+
+export type Lock = { server: string, time: number }
+export type Record = { data: any, lock: Lock? }
+
+--[[
+	DataStore から読んだ値を、決まった形（Record）にそろえる。
+	ロックの仕組みを入れる前の古いセーブ（データそのもの）もそのまま読めるようにする。
+	@param stored DataStore の値（nil もありうる）
+	@return Record
+]]
+function DataLock.toRecord(stored: any): Record
+	if type(stored) ~= "table" then
+		return { data = nil, lock = nil }
+	end
+	if stored.data ~= nil or stored.lock ~= nil then
+		local lock = stored.lock
+		if type(lock) == "table" and type(lock.server) == "string" and type(lock.time) == "number" then
+			return { data = stored.data, lock = { server = lock.server, time = lock.time } }
+		end
+		return { data = stored.data, lock = nil }
+	end
+	-- 古い形式：テーブル全体がプレイヤーデータ
+	return { data = stored, lock = nil }
+end
+
+--[[
+	ロックを取ろうとする（参加したとき）。
+	@param stored DataStore の今の値
+	@param server 自分のサーバーID（game.JobId）
+	@param now 今の時刻（os.time）
+	@return 取れたら書き込む Record、取れなければ nil
+]]
+function DataLock.acquire(stored: any, server: string, now: number): Record?
+	local record = DataLock.toRecord(stored)
+	local lock = record.lock
+	if lock and lock.server ~= server and now - lock.time < DataLock.STALE_SECONDS then
+		return nil -- ほかのサーバーが使用中
+	end
+	return { data = record.data, lock = { server = server, time = now } }
+end
+
+--[[
+	データを書き込む（自動保存・購入直後・退出時）。
+	自分のロックでなければ書かない（ほかのサーバーに奪われた後の古いデータで上書きしないため）。
+	ロックが無い場合も書かない（ほかのサーバーが奪って、使い終わって外した後かもしれないため）。
+	@param stored DataStore の今の値
+	@param server 自分のサーバーID
+	@param data 書き込むプレイヤーデータ
+	@param now 今の時刻（os.time）
+	@param release true ならロックを外す（退出時）
+	@return 書き込む Record。書いてはいけなければ nil
+]]
+function DataLock.write(stored: any, server: string, data: any, now: number, release: boolean): Record?
+	local record = DataLock.toRecord(stored)
+	local lock = record.lock
+	if not lock or lock.server ~= server then
+		return nil
+	end
+	if release then
+		return { data = data, lock = nil }
+	end
+	return { data = data, lock = { server = server, time = now } }
+end
+
+return DataLock
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">Format</string>
+          <string name="Source"><![CDATA[--!strict
+-- 大きな数字を、子どもにも読みやすい「万・億・兆」の形にする表示用モジュール。
+
+local Format = {}
+
+local UNITS = {
+	{ value = 1e16, label = "京" },
+	{ value = 1e12, label = "兆" },
+	{ value = 1e8, label = "億" },
+	{ value = 1e4, label = "万" },
+}
+
+--[[
+	数字を「1.2万」「35億」のように短くする。1万未満はカンマ区切りの整数にする。
+	@param n 数字
+	@return 表示用の文字列
+]]
+function Format.number(n: number): string
+	if n ~= n then
+		return "0"
+	end
+	local sign = if n < 0 then "-" else ""
+	n = math.abs(n)
+	for _, unit in UNITS do
+		if n >= unit.value then
+			local scaled = n / unit.value
+			local text = if scaled >= 100 then string.format("%d", math.floor(scaled)) else string.format("%.1f", math.floor(scaled * 10) / 10)
+			text = string.gsub(text, "%.0$", "")
+			return sign .. text .. unit.label
+		end
+	end
+	local whole = tostring(math.floor(n))
+	local withCommas = string.reverse((string.gsub(string.reverse(whole), "(%d%d%d)", "%1,")))
+	withCommas = string.gsub(withCommas, "^,", "")
+	return sign .. withCommas
+end
+
+--[[
+	高さを「123 m」「4.5万 m」のように表示する。
+	@param meters 高さ（m）
+	@return 表示用の文字列
+]]
+function Format.height(meters: number): string
+	return Format.number(meters) .. " m"
+end
+
+return Format
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
+          <string name="Name">Rules</string>
+          <string name="Source"><![CDATA[--!strict
+-- ゲームのルール（計算と抽選）だけを集めた純粋なモジュール。
+-- Roblox の機能（Instance など）は使わないので、Roblox の外でもテストできる（tests/RulesSpec.luau）。
+-- サーバーはここの関数で結果を決め、クライアントは表示（ゲージ・値段）にだけ使う。
+
+local Config = require(script.Parent:WaitForChild("Config"))
+
+local Rules = {}
+
+export type Nakama = { area: number, rarity: number, shiny: boolean }
+
+export type Data = {
+	version: number,
+	coins: number,
+	rubber: number, -- ゴムの強さ（0〜）
+	frame: number, -- スリングショット本体の段階（1〜）
+	ammo: number, -- 持っているいちばん強い弾の段階（1〜）。撃つときは常にこれを使う
+	unlocked: number, -- 行けるいちばん奥のエリア
+	bossBeaten: { [string]: boolean }, -- 倒したボス（キーはエリア番号の文字列。DataStore に保存できる形にするため）
+	frags: { [string]: number }, -- 欠片の数（キーはエリア番号の文字列）
+	nakama: { Nakama },
+	passes: { [string]: boolean },
+	receipts: { string },
+	lastSeen: number,
+	breaks: number, -- 壊した数（合計）
+	bestCombo: number,
+}
+
+-- 乱数を返す関数（0以上1未満）。テストでは決まった値を返す関数に差し替える
+export type Rng = () -> number
+
+local function defaultRng(): number
+	return math.random()
+end
+
+---------------------------------------------------------------------------
+-- データ
+---------------------------------------------------------------------------
+
+--[[
+	はじめて遊ぶ人のデータを作る。
+	@return 新しいデータ
+]]
+function Rules.newData(): Data
+	return {
+		version = 1,
+		coins = 0,
+		rubber = 0,
+		frame = 1,
+		ammo = 1,
+		unlocked = 1,
+		bossBeaten = {},
+		frags = {},
+		nakama = {},
+		passes = {},
+		receipts = {},
+		lastSeen = 0,
+		breaks = 0,
+		bestCombo = 0,
+	}
+end
+
+--[[
+	保存されていたデータを、今のゲームで使える形にそろえる。
+	足りない項目は初期値で埋め、範囲外の値は丸める（古いセーブや壊れた値に備える）。
+	@param saved DataStore から読んだ値（nil もありうる）
+	@return そろえたデータ
+]]
+function Rules.normalize(saved: any): Data
+	local data = Rules.newData()
+	if type(saved) ~= "table" then
+		return data
+	end
+	local function num(value: any, fallback: number, lo: number, hi: number): number
+		if type(value) ~= "number" or value ~= value then
+			return fallback
+		end
+		return math.clamp(value, lo, hi)
+	end
+	data.coins = num(saved.coins, 0, 0, 1e30)
+	data.rubber = math.floor(num(saved.rubber, 0, 0, Config.RubberMax))
+	data.frame = math.floor(num(saved.frame, 1, 1, #Config.Frames))
+	data.ammo = math.floor(num(saved.ammo, 1, 1, #Config.Ammo))
+	data.unlocked = math.floor(num(saved.unlocked, 1, 1, #Config.Areas))
+	data.lastSeen = num(saved.lastSeen, 0, 0, 1e12)
+	data.breaks = math.floor(num(saved.breaks, 0, 0, 1e15))
+	data.bestCombo = math.floor(num(saved.bestCombo, 0, 0, 1e9))
+	if type(saved.bossBeaten) == "table" then
+		for key, value in saved.bossBeaten do
+			if type(key) == "string" and value == true then
+				data.bossBeaten[key] = true
+			end
+		end
+	end
+	if type(saved.frags) == "table" then
+		for key, value in saved.frags do
+			if type(key) == "string" and type(value) == "number" then
+				data.frags[key] = math.max(0, math.floor(value))
+			end
+		end
+	end
+	if type(saved.nakama) == "table" then
+		for _, n in saved.nakama do
+			if type(n) == "table" and Config.Areas[n.area] and Config.Rarities[n.rarity] then
+				table.insert(data.nakama, { area = n.area, rarity = n.rarity, shiny = n.shiny == true })
+			end
+		end
+	end
+	if type(saved.passes) == "table" then
+		for key, value in saved.passes do
+			if type(key) == "string" and value == true then
+				data.passes[key] = true
+			end
+		end
+	end
+	if type(saved.receipts) == "table" then
+		for _, id in saved.receipts do
+			if type(id) == "string" then
+				table.insert(data.receipts, id)
+			end
+		end
+	end
+	return data
+end
+
+---------------------------------------------------------------------------
+-- 引っぱりゲージ
+---------------------------------------------------------------------------
+
+--[[
+	引いていた秒数を、ゲージの位置（0〜。1でいっぱい）に直す。
+	@param held 引いていた秒数
+	@return ゲージの位置
+]]
+function Rules.pullRatio(held: number): number
+	return math.max(held, 0) / Config.PullTime
+end
+
+--[[
+	引きすぎてゴムが切れたか。
+	@param ratio ゲージの位置
+	@return 切れたら true
+]]
+function Rules.isSnap(ratio: number): boolean
+	return ratio >= Config.SnapAt
+end
+
+--[[
+	「ジャスト！」の範囲で離したか。
+	@param ratio ゲージの位置
+	@return ジャストなら true
+]]
+function Rules.isJust(ratio: number): boolean
+	return ratio >= Config.JustMin and ratio <= Config.JustMax
+end
+
+--[[
+	ゲージの位置から、弾の速さの割合を決める（少ししか引かないと近くにしか飛ばない）。
+	いっぱいを超えて引いても、速さは増えない。
+	@param ratio ゲージの位置
+	@return 速さの割合（MinPower〜1）
+]]
+function Rules.speedFactor(ratio: number): number
+	return Config.MinPower + (1 - Config.MinPower) * math.clamp(ratio, 0, 1)
+end
+
+---------------------------------------------------------------------------
+-- 威力とダメージ
+---------------------------------------------------------------------------
+
+--[[
+	ゴムの強さによる威力の倍率。
+	@param data プレイヤーデータ
+	@return 倍率
+]]
+function Rules.rubberMultiplier(data: Data): number
+	return 1 + Config.RubberStep * data.rubber
+end
+
+--[[
+	その弾で、そのエリアの相手にダメージを与えられるか（弾が弱いと「カキン！」と跳ね返される）。
+	@param ammoTier 弾の段階
+	@param areaIndex エリア番号
+	@return 与えられるなら true
+]]
+function Rules.canDamage(ammoTier: number, areaIndex: number): boolean
+	local area = Config.Areas[areaIndex]
+	return area ~= nil and ammoTier >= area.ammo
+end
+
+--[[
+	1発のダメージを計算する。
+	@param data プレイヤーデータ
+	@param areaIndex 当たった相手のエリア
+	@param ratio 離したときのゲージの位置
+	@param weak 弱点に当たったか
+	@return ダメージ（跳ね返されたら 0）、ジャストだったか
+]]
+function Rules.shotDamage(data: Data, areaIndex: number, ratio: number, weak: boolean): (number, boolean)
+	if not Rules.canDamage(data.ammo, areaIndex) then
+		return 0, false
+	end
+	local just = Rules.isJust(ratio)
+	local damage = Config.Ammo[data.ammo].power
+		* Config.Frames[data.frame].multiplier
+		* Rules.rubberMultiplier(data)
+		* Rules.speedFactor(ratio)
+	if just then
+		damage *= Config.JustBonus
+	end
+	if weak then
+		damage *= Config.WeakMultiplier
+	end
+	return damage, just
+end
+
+--[[
+	相手の最大体力。
+	@param areaIndex エリア番号
+	@param boss ボスなら true
+	@return 体力
+]]
+function Rules.targetHp(areaIndex: number, boss: boolean): number
+	local hp = Config.Areas[areaIndex].hp
+	return if boss then hp * Config.BossHpMultiplier else hp
+end
+
+--[[
+	コインの倍率（ゲームパス「コイン2倍」など）。
+	@param data プレイヤーデータ
+	@return 倍率
+]]
+function Rules.coinMultiplier(data: Data): number
+	return if data.passes.coins2x then 2 else 1
+end
+
+--[[
+	相手を壊したときにもらえるコイン。
+	@param data プレイヤーデータ
+	@param areaIndex エリア番号
+	@param boss ボスなら true
+	@param skilled ジャストか弱点でとどめを刺したなら true
+	@return コイン
+]]
+function Rules.breakCoins(data: Data, areaIndex: number, boss: boolean, skilled: boolean): number
+	local coins = Rules.targetHp(areaIndex, boss) * Config.CoinsPerHp
+	if skilled then
+		coins *= Config.SkillBonus
+	end
+	return math.floor(coins * Rules.coinMultiplier(data))
+end
+
+--[[
+	コンボの数からランク（D〜S）を決める。
+	@param combo 続けて壊した数
+	@return ランクの文字。0 なら空文字
+]]
+function Rules.comboRank(combo: number): string
+	for _, entry in Config.ComboRanks do
+		if combo >= entry.combo then
+			return entry.rank
+		end
+	end
+	return ""
+end
+
+---------------------------------------------------------------------------
+-- 強化（ゴム・本体・弾）
+---------------------------------------------------------------------------
+
+--[[
+	ゴムを次の段階にする値段。
+	@param level 今の段階
+	@return 値段（コイン）
+]]
+function Rules.rubberCost(level: number): number
+	return math.floor(Config.RubberBaseCost * Config.RubberCostGrowth ^ level)
+end
+
+--[[
+	ゴムを1段階強くする。
+	@param data プレイヤーデータ
+	@return 成功したか、失敗の理由
+]]
+function Rules.buyRubber(data: Data): (boolean, string?)
+	if data.rubber >= Config.RubberMax then
+		return false, "これ以上は強くできません"
+	end
+	local cost = Rules.rubberCost(data.rubber)
+	if data.coins < cost then
+		return false, "コインが足りません"
+	end
+	data.coins -= cost
+	data.rubber += 1
+	return true, nil
+end
+
+--[[
+	スリングショット本体を次の段階にする。
+	@param data プレイヤーデータ
+	@return 成功したか、失敗の理由
+]]
+function Rules.buyFrame(data: Data): (boolean, string?)
+	local nextFrame = Config.Frames[data.frame + 1]
+	if not nextFrame then
+		return false, "いちばん強い本体です"
+	end
+	if data.coins < nextFrame.cost then
+		return false, "コインが足りません"
+	end
+	data.coins -= nextFrame.cost
+	data.frame += 1
+	return true, nil
+end
+
+--[[
+	次の弾を手に入れるのに必要なもの（コインと欠片）。
+	@param data プレイヤーデータ
+	@return 次の弾の設定（無ければ nil）
+]]
+function Rules.nextAmmo(data: Data): Config.Ammo?
+	return Config.Ammo[data.ammo + 1]
+end
+
+--[[
+	次の段階の弾を、駄菓子屋で買うか、欠片から作る。
+	@param data プレイヤーデータ
+	@return 成功したか、失敗の理由
+]]
+function Rules.buyAmmo(data: Data): (boolean, string?)
+	local ammo = Rules.nextAmmo(data)
+	if not ammo then
+		return false, "いちばん強い弾です"
+	end
+	if data.coins < ammo.cost then
+		return false, "コインが足りません"
+	end
+	local craft = ammo.craft
+	if craft then
+		local key = tostring(craft.area)
+		if (data.frags[key] or 0) < craft.count then
+			return false, Config.Areas[craft.area].fragment .. "が足りません"
+		end
+		data.frags[key] -= craft.count
+	end
+	data.coins -= ammo.cost
+	data.ammo += 1
+	return true, nil
+end
+
+--[[
+	欠片を増やす。
+	@param data プレイヤーデータ
+	@param areaIndex どのエリアの欠片か
+	@param count 数
+]]
+function Rules.addFragments(data: Data, areaIndex: number, count: number)
+	local key = tostring(areaIndex)
+	data.frags[key] = (data.frags[key] or 0) + count
+end
+
+--[[
+	ボスを倒したことを記録し、次のエリアを開ける。
+	@param data プレイヤーデータ
+	@param areaIndex 倒したボスのエリア
+	@return 新しいエリアが開いたら true
+]]
+function Rules.beatBoss(data: Data, areaIndex: number): boolean
+	data.bossBeaten[tostring(areaIndex)] = true
+	local nextArea = math.min(areaIndex + 1, #Config.Areas)
+	if nextArea > data.unlocked then
+		data.unlocked = nextArea
+		return true
+	end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- なかま
+---------------------------------------------------------------------------
+
+--[[
+	なかまのレア度を抽選する。ジャストや弱点でとどめを刺すと、レア以上が出やすい。
+	（お金で買える抽選ではなく、腕前のごほうび）
+	@param skilled ジャストか弱点でとどめを刺したか
+	@param rng 乱数
+	@return レア度の番号（1〜）
+]]
+function Rules.rollRarity(skilled: boolean, rng: Rng?): number
+	local random = rng or defaultRng
+	local weights = {}
+	local total = 0
+	for i, rarity in Config.Rarities do
+		local w = rarity.weight
+		if skilled and i > 1 then
+			w *= Config.SkillRarityBoost
+		end
+		weights[i] = w
+		total += w
+	end
+	local pick = random() * total
+	for i, w in weights do
+		pick -= w
+		if pick < 0 then
+			return i
+		end
+	end
+	return #Config.Rarities
+end
+
+--[[
+	相手を壊したときに、なかまが出るかを決める。
+	@param areaIndex エリア番号
+	@param boss ボスなら必ず出る（伝説が出やすい）
+	@param just ジャストでとどめを刺したか
+	@param weak 弱点でとどめを刺したか
+	@param rng 乱数
+	@return 出たなかま。出なければ nil
+]]
+function Rules.rollNakama(areaIndex: number, boss: boolean, just: boolean, weak: boolean, rng: Rng?): Nakama?
+	local random = rng or defaultRng
+	local skilled = just or weak
+	if not boss then
+		local chance = if skilled then Config.SkillNakamaChance else Config.NakamaChance
+		if random() >= chance then
+			return nil
+		end
+	end
+	local rarity = Rules.rollRarity(skilled or boss, random)
+	if boss then
+		rarity = math.max(rarity, 3) -- ボスからはエピック以上
+	end
+	local shiny = just and weak and random() < Config.ShinyChance
+	return { area = areaIndex, rarity = rarity, shiny = shiny }
+end
+
+--[[
+	なかま1匹が1秒に稼ぐコイン。
+	@param n なかま
+	@return コイン/秒
+]]
+function Rules.nakamaCps(n: Nakama): number
+	local cps = Config.Areas[n.area].cps * Config.Rarities[n.rarity].multiplier
+	if n.shiny then
+		cps *= Config.ShinyMultiplier
+	end
+	return cps
+end
+
+--[[
+	なかまの名前（エリアとレア度で決まる。きらきらなら頭に付ける）。
+	@param n なかま
+	@return 名前
+]]
+function Rules.nakamaName(n: Nakama): string
+	local name = Config.Areas[n.area].nakama[n.rarity] or "なかま"
+	return if n.shiny then "きらきら" .. name else name
+end
+
+--[[
+	秘密基地で一緒に稼げるなかまの数。
+	@param data プレイヤーデータ
+	@return 枠の数
+]]
+function Rules.baseSlots(data: Data): number
+	return Config.BaseSlots + (if data.passes.base4 then 4 else 0)
+end
+
+--[[
+	なかまを、稼ぐ量が多い順に並べた番号の一覧。
+	@param data プレイヤーデータ
+	@return 番号の配列
+]]
+function Rules.sortedNakama(data: Data): { number }
+	local order = {}
+	for i in data.nakama do
+		table.insert(order, i)
+	end
+	table.sort(order, function(a, b)
+		local ca, cb = Rules.nakamaCps(data.nakama[a]), Rules.nakamaCps(data.nakama[b])
+		if ca == cb then
+			return a < b
+		end
+		return ca > cb
+	end)
+	return order
+end
+
+--[[
+	秘密基地で稼いでいるなかま（強い順に、枠の数だけ）。
+	@param data プレイヤーデータ
+	@return なかまの配列
+]]
+function Rules.base(data: Data): { Nakama }
+	local list = {}
+	for _, i in Rules.sortedNakama(data) do
+		if #list >= Rules.baseSlots(data) then
+			break
+		end
+		table.insert(list, data.nakama[i])
+	end
+	return list
+end
+
+--[[
+	秘密基地のなかまが1秒に稼ぐコインの合計。
+	@param data プレイヤーデータ
+	@return コイン/秒
+]]
+function Rules.coinsPerSecond(data: Data): number
+	local total = 0
+	for _, n in Rules.base(data) do
+		total += Rules.nakamaCps(n)
+	end
+	return total * Rules.coinMultiplier(data)
+end
+
+--[[
+	なかまを仲間に加える。持てる数を超えたら、いちばん稼がない子が旅立つ。
+	@param data プレイヤーデータ
+	@param n 加えるなかま
+	@return 旅立ったなかま（いなければ nil）
+]]
+function Rules.addNakama(data: Data, n: Nakama): Nakama?
+	table.insert(data.nakama, n)
+	if #data.nakama <= Config.MaxNakama then
+		return nil
+	end
+	local order = Rules.sortedNakama(data)
+	local weakest = order[#order]
+	return table.remove(data.nakama, weakest)
+end
+
+--[[
+	いない間に、なかまが稼いでいたコイン。
+	@param data プレイヤーデータ
+	@param now 今の時刻（os.time）
+	@return コイン、いなかった秒数
+]]
+function Rules.offlineBonus(data: Data, now: number): (number, number)
+	if data.lastSeen <= 0 or now <= data.lastSeen then
+		return 0, 0
+	end
+	local seconds = math.min(now - data.lastSeen, Config.OfflineCapHours * 3600)
+	return math.floor(Rules.coinsPerSecond(data) * seconds * Config.OfflineRate), seconds
+end
+
+---------------------------------------------------------------------------
+-- 課金の受け取り
+---------------------------------------------------------------------------
+
+--[[
+	コインパックで渡すコインの量。今のエリアで遊んだときの稼ぎを目安にする。
+	@param data プレイヤーデータ
+	@param minutes 何分ぶんか
+	@return コイン
+]]
+function Rules.coinPackAmount(data: Data, minutes: number): number
+	-- 3秒に1つ壊すペースと、なかまの稼ぎの合計を目安にする
+	local playRate = Rules.targetHp(data.unlocked, false) * Config.CoinsPerHp / 3
+	return math.floor((playRate + Rules.coinsPerSecond(data)) * 60 * minutes)
+end
+
+--[[
+	開発者製品の中身を渡す。
+	@param data プレイヤーデータ
+	@param key 商品の key
+	@return 渡せたら true（知らない商品なら false）
+]]
+function Rules.grantProduct(data: Data, key: string): boolean
+	for _, product in Config.Products do
+		if product.key == key then
+			data.coins += Rules.coinPackAmount(data, product.minutes)
+			return true
+		end
+	end
+	return false
+end
+
+--[[
+	この購入をもう処理したか（同じ購入で二重に渡さないため）。
+	@param data プレイヤーデータ
+	@param purchaseId 購入ID
+	@return 処理済みなら true
+]]
+function Rules.hasReceipt(data: Data, purchaseId: string): boolean
+	return table.find(data.receipts, purchaseId) ~= nil
+end
+
+--[[
+	処理した購入IDを覚える。古いものから50件だけ残す。
+	@param data プレイヤーデータ
+	@param purchaseId 購入ID
+]]
+function Rules.rememberReceipt(data: Data, purchaseId: string)
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > 50 do
+		table.remove(data.receipts, 1)
+	end
+end
+
+return Rules
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="18">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="ModuleScript" referent="19">
+      <Properties>
+        <string name="Name">Economy</string>
+        <string name="Source"><![CDATA[--!strict
+-- 秘密基地のなかまが稼ぐコインを、毎秒渡すモジュール。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Economy = {}
+
+--[[
+	1秒ごとに、全員へ毎秒コインを渡すループを始める。サーバー起動時に1回だけ呼ぶ。
+]]
+function Economy.start()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, player in Players:GetPlayers() do
+				local data = PlayerData.get(player)
+				if data then
+					data.coins += Rules.coinsPerSecond(data)
+					PlayerData.sync(player)
+				end
+			end
+		end
+	end)
+end
+
+return Economy
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="20">
+      <Properties>
+        <string name="Name">Followers</string>
+        <string name="Source"><![CDATA[--!strict
+-- 秘密基地の強いなかま（上位 Config.FollowNakama 匹）を、プレイヤーの横について歩かせる。
+-- 見た目はパーツを組み合わせて作る（モデルを用意しなくても動く）。
+-- 本物の3Dモデルに差し替えたいときは、makePetModel の中身を「モデルを複製する」処理に変えればよい。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Followers = {}
+
+-- 体の色。エリアごとに少しずつ違う色にして、同じレア度でも見分けやすくする
+local LAYER_COLORS = {
+	Color3.fromRGB(150, 220, 255),
+	Color3.fromRGB(255, 200, 150),
+	Color3.fromRGB(240, 240, 255),
+	Color3.fromRGB(200, 170, 255),
+	Color3.fromRGB(160, 255, 200),
+	Color3.fromRGB(170, 230, 255),
+	Color3.fromRGB(255, 180, 220),
+	Color3.fromRGB(150, 160, 255),
+	Color3.fromRGB(120, 90, 170),
+	Color3.fromRGB(255, 245, 170),
+}
+
+-- 並ぶ位置（キャラクターから見たずれ。+Z が後ろ＝カメラ側）
+-- 後ろはカメラをふさぎ、前は弾の通り道になるので、左右に並べる
+local OFFSETS = {
+	Vector3.new(-4.5, 1, 0.5),
+	Vector3.new(4.5, 1, 0.5),
+	Vector3.new(-8, 1.5, 1),
+}
+
+local folders: { [Player]: Folder } = {}
+local rootFolder: Folder? = nil
+
+--[[
+	ついてくるなかまを入れる大きなフォルダ（弾の当たり判定から外すために1か所にまとめる）。
+	@return フォルダ
+]]
+function Followers.root(): Folder
+	if not rootFolder then
+		local f = Instance.new("Folder")
+		f.Name = "Followers"
+		f.Parent = workspace
+		rootFolder = f
+	end
+	return rootFolder :: Folder
+end
+local shown: { [Player]: string } = {} -- 今連れているなかまの組み合わせ（変わらなければ作り直さない）
+
+--[[
+	体に小さな部品（目・ほっぺ）を溶接する。
+	@param body 体のパーツ
+	@param size 部品の大きさ
+	@param offset 体の中心からのずれ
+	@param color 色
+]]
+local function attach(body: BasePart, size: number, offset: Vector3, color: Color3)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(size, size, size)
+	p.Color = color
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CFrame = body.CFrame * CFrame.new(offset)
+	p.Parent = body
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = body
+	weld.Part1 = p
+	weld.Parent = p
+end
+
+--[[
+	アワっこ1匹の見た目を作る。大きさはレア度で、色はエリアで、キラキラは変異で変わる。
+	@param pet アワっこ
+	@return 体のパーツ（目などはこの子として付く）
+]]
+local function makePetModel(pet: Rules.Nakama): BasePart
+	local size = 1.2 + pet.rarity * 0.25
+	local body = Instance.new("Part")
+	body.Name = "Pet"
+	body.Shape = Enum.PartType.Ball
+	body.Size = Vector3.new(size, size, size)
+	body.Color = LAYER_COLORS[pet.area] or Color3.new(1, 1, 1)
+	body.Material = Enum.Material.Glass
+	body.Transparency = 0.15
+	body.CanCollide = false
+	body.CanQuery = false
+	body.CanTouch = false
+	body.Massless = true
+	body.CFrame = CFrame.new(0, -500, 0)
+
+	-- 目とほっぺ（-Z が正面）
+	attach(body, size * 0.18, Vector3.new(-size * 0.18, size * 0.1, -size * 0.42), Color3.fromRGB(30, 30, 40))
+	attach(body, size * 0.18, Vector3.new(size * 0.18, size * 0.1, -size * 0.42), Color3.fromRGB(30, 30, 40))
+	attach(body, size * 0.14, Vector3.new(-size * 0.3, -size * 0.08, -size * 0.36), Color3.fromRGB(255, 150, 170))
+	attach(body, size * 0.14, Vector3.new(size * 0.3, -size * 0.08, -size * 0.36), Color3.fromRGB(255, 150, 170))
+
+	-- レア度の色の光
+	local light = Instance.new("PointLight")
+	light.Color = Config.Rarities[pet.rarity].color
+	light.Brightness = 0.5 + pet.rarity * 0.3
+	light.Range = 4 + pet.rarity
+	light.Parent = body
+
+	if pet.shiny then
+		-- きらきらのなかまは、光る体とキラキラをまとう
+		body.Material = Enum.Material.Neon
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = Color3.fromRGB(255, 230, 90)
+		sparkles.Parent = body
+	end
+
+	-- 名前
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.fromOffset(140, 22)
+	tag.StudsOffset = Vector3.new(0, size * 0.5 + 0.8, 0)
+	tag.MaxDistance = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = Rules.nakamaName(pet)
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Config.Rarities[pet.rarity].color
+	label.TextStrokeTransparency = 0.3
+	label.Parent = tag
+	tag.Parent = body
+	return body
+end
+
+--[[
+	アワっこをキャラクターの決まった位置に、ふわっとついて来させる。
+	@param body アワっこの体
+	@param root キャラクターの HumanoidRootPart
+	@param offset キャラクターから見た位置
+]]
+local function follow(body: BasePart, root: BasePart, offset: Vector3)
+	local petAttachment = Instance.new("Attachment")
+	petAttachment.Parent = body
+	local target = Instance.new("Attachment")
+	target.Name = "PetSlot"
+	target.Position = offset
+	target.Parent = root
+
+	local align = Instance.new("AlignPosition")
+	align.Attachment0 = petAttachment
+	align.Attachment1 = target
+	align.MaxForce = 5000
+	align.Responsiveness = 18
+	align.Parent = body
+
+	local turn = Instance.new("AlignOrientation")
+	turn.Attachment0 = petAttachment
+	turn.Attachment1 = target
+	turn.MaxTorque = 5000
+	turn.Responsiveness = 18
+	turn.Parent = body
+
+	-- 消えるときに、キャラクター側の目印も一緒に消す
+	body.Destroying:Connect(function()
+		target:Destroy()
+	end)
+end
+
+--[[
+	連れて歩くアワっこの組み合わせを、比べやすい文字にする。
+	@param data プレイヤーデータ
+	@return 「エリア-レア度-変異」を並べた文字
+]]
+local function signature(data: Rules.Data): string
+	local parts = {}
+	for i, pet in Rules.base(data) do
+		if i > Config.FollowNakama then
+			break
+		end
+		table.insert(parts, string.format("%d-%d-%s", pet.area, pet.rarity, tostring(pet.shiny)))
+	end
+	return table.concat(parts, ",")
+end
+
+--[[
+	プレイヤーが連れているアワっこを、今の冷蔵庫の上位に作り直す。
+	@param player プレイヤー
+	@param force true なら組み合わせが同じでも作り直す（キャラクターが出直したとき）
+]]
+local function refresh(player: Player, force: boolean?)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local sig = signature(data)
+	if not force and shown[player] == sig and folders[player] then
+		return
+	end
+	shown[player] = sig
+	local old = folders[player]
+	if old then
+		old:Destroy()
+		folders[player] = nil
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = player.Name .. "_Nakama"
+	folder.Parent = Followers.root()
+	folders[player] = folder
+
+	for i, pet in Rules.base(data) do
+		if i > Config.FollowNakama then
+			break
+		end
+		local offset = OFFSETS[i] or Vector3.new(-4.5 - i, 1, -i)
+		local body = makePetModel(pet)
+		body.CFrame = root.CFrame * CFrame.new(offset)
+		body.Parent = folder
+		follow(body, root, offset)
+		-- 本人のパソコンで動きを計算させると、なめらかについて来る
+		pcall(function()
+			body:SetNetworkOwner(player)
+		end)
+	end
+end
+
+--[[
+	読み込み・冷蔵庫の変化・キャラクターの出現に合わせて作り直す。サーバー起動時に1回だけ呼ぶ。
+]]
+function Followers.start()
+	PlayerData.loaded.Event:Connect(function(player: Player)
+		refresh(player)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("HumanoidRootPart", 10)
+			refresh(player, true)
+		end)
+	end)
+	PlayerData.nakamaChanged.Event:Connect(function(player: Player)
+		refresh(player, false)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		local folder = folders[player]
+		if folder then
+			folder:Destroy()
+		end
+		folders[player] = nil
+		shown[player] = nil
+	end)
+end
+
+return Followers
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="21">
+      <Properties>
+        <string name="Name">Main</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--!strict
+-- サーバーの入口。各モジュールを決まった順番で起動する。
+
+local World = require(script.Parent.World)
+local PlayerData = require(script.Parent.PlayerData)
+local TargetService = require(script.Parent.TargetService)
+local ShotService = require(script.Parent.ShotService)
+local Shop = require(script.Parent.Shop)
+local Slingshot = require(script.Parent.Slingshot)
+local Monetization = require(script.Parent.Monetization)
+local Followers = require(script.Parent.Followers)
+local Economy = require(script.Parent.Economy)
+
+World.build()
+TargetService.start() -- 町ができてから相手を並べる
+ShotService.start()
+Shop.start()
+Slingshot.start()
+Monetization.start()
+Followers.start()
+Economy.start()
+PlayerData.start() -- 最後に読み込みを始める（ほかの準備ができてからプレイヤーを受け入れる）
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="22">
+      <Properties>
+        <string name="Name">Monetization</string>
+        <string name="Source"><![CDATA[--!strict
+-- Robux の課金（ゲームパスと開発者製品）を扱うモジュール。
+-- 商品の ID は Config.GamePasses / Config.Products に書く。ID が 0 の商品は売らない。
+-- このゲームは「中身がランダムな有料アイテム」を売らないので、地域ごとの制限の確認はいらない。
+--
+-- 開発者製品は Roblox の決まりに従い、次の順で処理する。
+--   1. すでに処理した購入ID なら「付与済み」と返す（二重付与を防ぐ）
+--   2. 中身を渡し、購入IDを覚える
+--   3. すぐ保存し、保存できたときだけ「付与済み」と返す（できなければ Roblox が後でもう一度呼ぶ）
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Slingshot = require(script.Parent.Slingshot)
+local Remotes = ReplicatedStorage.Remotes
+
+local Monetization = {}
+
+--[[
+	ID からゲームパスの設定を探す。
+	@param id ゲームパスID
+	@return 設定。無ければ nil
+]]
+local function passById(id: number): any?
+	for _, pass in Config.GamePasses do
+		if pass.id ~= 0 and pass.id == id then
+			return pass
+		end
+	end
+	return nil
+end
+
+--[[
+	ID から開発者製品の設定を探す。
+	@param id 製品ID
+	@return 設定。無ければ nil
+]]
+local function productById(id: number): any?
+	for _, product in Config.Products do
+		if product.id ~= 0 and product.id == id then
+			return product
+		end
+	end
+	return nil
+end
+
+--[[
+	ゲームパスを持っていることをデータに反映し、見た目や枠を更新する。
+	@param player プレイヤー
+	@param key パスの key
+]]
+local function applyPass(player: Player, key: string)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	data.passes[key] = true
+	PlayerData.sync(player)
+	if key == "base4" then
+		PlayerData.sendNakama(player)
+	elseif key == "gold" then
+		Slingshot.refresh(player)
+	end
+end
+
+--[[
+	参加したときに、持っているゲームパスを Roblox に確認する。
+	@param player プレイヤー
+	@param data プレイヤーデータ
+]]
+local function checkPasses(player: Player, data: Rules.Data)
+	for _, pass in Config.GamePasses do
+		if pass.id ~= 0 and not data.passes[pass.key] then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+			end)
+			if ok and owns then
+				applyPass(player, pass.key)
+			end
+		end
+	end
+end
+
+--[[
+	開発者製品の購入を処理する（Roblox から呼ばれる）。
+	@param receipt 購入情報
+	@return 付与済みか、まだか
+]]
+local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local data = player and PlayerData.get(player)
+	local product = productById(receipt.ProductId)
+	if not player or not data or not product then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local purchaseId = tostring(receipt.PurchaseId)
+	if Rules.hasReceipt(data, purchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	if not Rules.grantProduct(data, product.key) then
+		warn("[Monetization] 中身が決まっていない商品:", product.key)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	Rules.rememberReceipt(data, purchaseId)
+	PlayerData.sync(player)
+	if not PlayerData.saveNow(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	Remotes.Notify:FireClient(player, product.name .. " を受け取りました。ありがとう！")
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+--[[
+	購入の受け取りと、ゲームパスの確認をつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function Monetization.start()
+	MarketplaceService.ProcessReceipt = processReceipt
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local pass = passById(passId)
+		if purchased and pass then
+			applyPass(player, pass.key)
+			Remotes.Notify:FireClient(player, pass.name .. " を手に入れました。ありがとう！")
+		end
+	end)
+	PlayerData.loaded.Event:Connect(checkPasses)
+end
+
+return Monetization
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="23">
+      <Properties>
+        <string name="Name">PlayerData</string>
+        <string name="Source"><![CDATA[--!strict
+-- プレイヤーデータの読み込み・保存と、画面（属性・leaderstats）への反映を担当するモジュール。
+-- 同じアカウントで2つのサーバーに入っても上書きしないよう、DataLock の「使用中ロック」を使って保存する。
+-- データの中身を変えたあとは必ず PlayerData.sync を呼び、表示を最新にする。
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local DataLock = require(ReplicatedStorage.Shared.DataLock)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local Remotes = ReplicatedStorage.Remotes
+
+local STORE_NAME = "Gomupachi_v1"
+local AUTOSAVE_SECONDS = 300
+local RETRIES = 3
+local LOCK_WAIT_TRIES = 6 -- ほかのサーバーがロックを外すのを待つ回数
+local LOCK_WAIT_SECONDS = 5
+local AREA_STAT = "エリア"
+local BREAK_STAT = "撃破"
+local COINS_STAT = "コイン"
+
+local PlayerData = {}
+
+-- 読み込みが終わったときに (player, data) で発火する。課金の確認や、ついてくるなかまの表示に使う。
+PlayerData.loaded = Instance.new("BindableEvent")
+-- なかまの顔ぶれが変わったときに (player) で発火する。
+PlayerData.nakamaChanged = Instance.new("BindableEvent")
+
+local store: DataStore? = nil
+local storeChecked = false
+local cache: { [Player]: Rules.Data } = {}
+local canSave: { [Player]: boolean } = {}
+
+--[[
+	サーバーID。Studio のテストでは JobId が空なので、代わりの文字を使う。
+	@return サーバーID
+]]
+local function serverId(): string
+	return if game.JobId ~= "" then game.JobId else "studio"
+end
+
+--[[
+	DataStore を用意する。Studio で API が無効なときは保存なしで動かす（テスト用）。
+	@return DataStore。使えなければ nil
+]]
+local function getStore(): DataStore?
+	if storeChecked then
+		return store
+	end
+	storeChecked = true
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[PlayerData] DataStore が使えません。保存なしで動かします:", result)
+	end
+	return store
+end
+
+--[[
+	失敗したら少し待って数回やり直す。DataStore の一時的なエラーに備える。
+	@param fn 実行する関数
+	@return 成功したか、結果またはエラー
+]]
+local function retry(fn: () -> any): (boolean, any)
+	local ok, result = false, nil
+	for attempt = 1, RETRIES do
+		ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		task.wait(attempt)
+	end
+	return false, result
+end
+
+--[[
+	プレイヤーのデータを返す。読み込みがまだなら nil。
+	@param player プレイヤー
+	@return データ
+]]
+function PlayerData.get(player: Player): Rules.Data?
+	return cache[player]
+end
+
+--[[
+	データの中身を、プレイヤーの属性・leaderstats に反映する。
+	クライアントの画面はこれを見て表示を更新する。
+	@param player プレイヤー
+]]
+function PlayerData.sync(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Coins", data.coins)
+	player:SetAttribute("Cps", Rules.coinsPerSecond(data))
+	player:SetAttribute("Rubber", data.rubber)
+	player:SetAttribute("Frame", data.frame)
+	player:SetAttribute("Ammo", data.ammo)
+	player:SetAttribute("Unlocked", data.unlocked)
+	player:SetAttribute("NakamaCount", #data.nakama)
+	player:SetAttribute("BaseSlots", Rules.baseSlots(data))
+	player:SetAttribute("Breaks", data.breaks)
+	player:SetAttribute("BestCombo", data.bestCombo)
+	for i in Config.Areas do
+		player:SetAttribute("Frag_" .. i, data.frags[tostring(i)] or 0)
+		player:SetAttribute("Boss_" .. i, data.bossBeaten[tostring(i)] == true)
+	end
+	for _, pass in Config.GamePasses do
+		player:SetAttribute("Pass_" .. pass.key, data.passes[pass.key] == true)
+	end
+
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		local area = stats:FindFirstChild(AREA_STAT) :: IntValue?
+		local breaks = stats:FindFirstChild(BREAK_STAT) :: StringValue?
+		local coins = stats:FindFirstChild(COINS_STAT) :: StringValue?
+		if area then
+			area.Value = data.unlocked
+		end
+		if breaks then
+			breaks.Value = Format.number(data.breaks)
+		end
+		if coins then
+			coins.Value = Format.number(data.coins)
+		end
+	end
+end
+
+--[[
+	なかまの一覧をクライアントへ送る。顔ぶれが変わったときだけ呼ぶ（毎秒は送らない）。
+	秘密基地で稼いでいる子（強い順）を送り、全体の数は属性 NakamaCount で知らせる。
+	@param player プレイヤー
+]]
+function PlayerData.sendNakama(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	local list = {}
+	for _, n in Rules.base(data) do
+		table.insert(list, {
+			name = Rules.nakamaName(n),
+			rarity = n.rarity,
+			shiny = n.shiny,
+			cps = Rules.nakamaCps(n),
+		})
+	end
+	Remotes.NakamaUpdated:FireClient(player, list)
+	PlayerData.nakamaChanged:Fire(player)
+end
+
+--[[
+	leaderstats（プレイヤー一覧に出る数字）を作る。
+	@param player プレイヤー
+]]
+local function createLeaderstats(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local area = Instance.new("IntValue")
+	area.Name = AREA_STAT
+	area.Parent = stats
+	local breaks = Instance.new("StringValue")
+	breaks.Name = BREAK_STAT
+	breaks.Parent = stats
+	local coins = Instance.new("StringValue")
+	coins.Name = COINS_STAT
+	coins.Parent = stats
+	stats.Parent = player
+end
+
+--[[
+	ロックを取りながらデータを読む。ほかのサーバーが使用中なら、外れるまで少し待つ。
+	@param ds DataStore
+	@param key 保存キー
+	@return 結果（"ok" / "locked" / "error"）と、読めたデータ
+]]
+local function acquire(ds: DataStore, key: string): (string, any)
+	for _ = 1, LOCK_WAIT_TRIES do
+		local acquired = nil
+		local ok, err = retry(function()
+			ds:UpdateAsync(key, function(stored)
+				local record = DataLock.acquire(stored, serverId(), os.time())
+				acquired = record
+				return record -- nil を返すと書き込みは取り消される
+			end)
+			return true
+		end)
+		if not ok then
+			warn("[PlayerData] 読み込みに失敗:", err)
+			return "error", nil
+		end
+		if acquired then
+			return "ok", (acquired :: any).data
+		end
+		task.wait(LOCK_WAIT_SECONDS)
+	end
+	return "locked", nil
+end
+
+--[[
+	参加したプレイヤーのデータを読み込み、おかえりボーナスを渡す。
+	@param player プレイヤー
+]]
+local function load(player: Player)
+	local ds = getStore()
+	local saved = nil
+	if ds then
+		local result, data = acquire(ds, "u_" .. player.UserId)
+		if result == "locked" then
+			player:Kick("ほかの場所でプレイ中です。そちらを終了してから、もう一度入ってください。")
+			return
+		elseif result == "error" then
+			-- 読めないまま始めると、空のデータで上書き保存してしまう。保存を止めて知らせる。
+			player:Kick("データを読み込めませんでした。少し待ってから、もう一度入ってください。")
+			return
+		end
+		saved = data
+		if not player.Parent then
+			-- 読み込み中に抜けた。取ったロックをすぐ外さないと、15分間ほかのサーバーに入れなくなる
+			pcall(function()
+				ds:UpdateAsync("u_" .. player.UserId, function(stored)
+					return DataLock.write(stored, serverId(), saved, os.time(), true)
+				end)
+			end)
+			return
+		end
+		canSave[player] = true
+	end
+	if not player.Parent then
+		return
+	end
+
+	local data = Rules.normalize(saved)
+	cache[player] = data
+	createLeaderstats(player)
+
+	local bonus, seconds = Rules.offlineBonus(data, os.time())
+	if bonus > 0 then
+		data.coins += bonus
+		local minutes = math.floor(seconds / 60)
+		Remotes.Notify:FireClient(player, string.format("おかえり！ なかまが %d分のあいだに %s コイン 稼いでいたよ", minutes, Format.number(bonus)))
+	end
+	PlayerData.sync(player)
+	PlayerData.sendNakama(player)
+	player:SetAttribute("Loaded", true)
+	PlayerData.loaded:Fire(player, data)
+end
+
+--[[
+	プレイヤーのデータを保存する。自分のロックが無くなっていたら書かずにプレイヤーを外す。
+	@param player プレイヤー
+	@param release true ならロックを外す（退出時）
+	@return 保存できたら true
+]]
+local function save(player: Player, release: boolean): boolean
+	local data = cache[player]
+	local ds = getStore()
+	if not data then
+		return false
+	end
+	if not ds then
+		return RunService:IsStudio() -- 保存なしで動かしている Studio のテストでは、成功扱いにする
+	end
+	if not canSave[player] then
+		return false
+	end
+	data.lastSeen = os.time()
+	local written = false
+	local ok, err = retry(function()
+		ds:UpdateAsync("u_" .. player.UserId, function(stored)
+			local record = DataLock.write(stored, serverId(), data, os.time(), release)
+			written = record ~= nil
+			return record
+		end)
+		return true
+	end)
+	if not ok then
+		warn("[PlayerData] 保存に失敗:", err)
+		return false
+	end
+	if not written then
+		-- ほかのサーバーにロックを奪われた。これ以上このサーバーでは保存しない
+		canSave[player] = false
+		warn("[PlayerData] ロックが無くなったので保存しません:", player.UserId)
+		if player.Parent then
+			player:Kick("ほかの場所でプレイが始まったため、こちらを終了しました。")
+		end
+		return false
+	end
+	return true
+end
+
+--[[
+	今すぐ保存する。Robux の購入を受け取ったときなど、確実に残したいときに使う。
+	@param player プレイヤー
+	@return 保存できたら true
+]]
+function PlayerData.saveNow(player: Player): boolean
+	return save(player, false)
+end
+
+--[[
+	参加・退出・サーバー終了・自動保存のイベントをつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function PlayerData.start()
+	Players.PlayerAdded:Connect(load)
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		save(player, true)
+		cache[player] = nil
+		canSave[player] = nil
+	end)
+
+	game:BindToClose(function()
+		local threads = {}
+		for _, player in Players:GetPlayers() do
+			table.insert(threads, task.spawn(save, player, true))
+		end
+		-- 保存が終わるまで待つ（BindToClose は最大30秒まで待ってくれる）
+		local deadline = os.clock() + 25
+		while os.clock() < deadline do
+			local running = false
+			for _, thread in threads do
+				if coroutine.status(thread) ~= "dead" then
+					running = true
+				end
+			end
+			if not running then
+				break
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_SECONDS)
+			for _, player in Players:GetPlayers() do
+				task.spawn(save, player, false)
+			end
+		end
+	end)
+end
+
+return PlayerData
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="24">
+      <Properties>
+        <string name="Name">Shop</string>
+        <string name="Source"><![CDATA[--!strict
+-- コインでの買い物（ゴム・本体・弾）と、エリアへの移動を受け付けるモジュール。
+-- 値段や条件の判定は Rules に任せ、ここは受け取りと結果の返事だけを担当する。
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Slingshot = require(script.Parent.Slingshot)
+local World = require(script.Parent.World)
+local Remotes = ReplicatedStorage.Remotes
+
+local Shop = {}
+
+--[[
+	買い物を1つ処理する。
+	@param player プレイヤー
+	@param kind 何を買うか（"rubber" / "frame" / "ammo"）
+	@return 成功したか、メッセージ
+]]
+local function buy(player: Player, kind: any): (boolean, string)
+	local data = PlayerData.get(player)
+	if not data then
+		return false, "まだ読み込み中です"
+	end
+	local ok, reason
+	if kind == "rubber" then
+		ok, reason = Rules.buyRubber(data)
+	elseif kind == "frame" then
+		ok, reason = Rules.buyFrame(data)
+	elseif kind == "ammo" then
+		ok, reason = Rules.buyAmmo(data)
+	else
+		return false, "知らない買い物です"
+	end
+	if not ok then
+		return false, reason or "買えませんでした"
+	end
+	PlayerData.sync(player)
+	if kind == "frame" then
+		Slingshot.refresh(player)
+		return true, Config.Frames[data.frame].name .. "のスリングショットになった！"
+	elseif kind == "ammo" then
+		return true, Config.Ammo[data.ammo].name .. "を手に入れた！"
+	end
+	return true, "ゴムが強くなった！"
+end
+
+--[[
+	エリアへ移動する（開いているエリアだけ）。
+	@param player プレイヤー
+	@param areaIndex 行きたいエリア
+	@return 成功したか、メッセージ
+]]
+local function teleport(player: Player, areaIndex: any): (boolean, string)
+	local data = PlayerData.get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not data or not root or type(areaIndex) ~= "number" or not Config.Areas[areaIndex] then
+		return false, "移動できません"
+	end
+	if areaIndex > data.unlocked then
+		return false, "まだ行けません。前のエリアのボスを倒そう"
+	end
+	(character :: Model):PivotTo(World.standCFrame(areaIndex))
+	return true, Config.Areas[areaIndex].name
+end
+
+--[[
+	リモートをつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function Shop.start()
+	Remotes.Buy.OnServerInvoke = buy
+	Remotes.Teleport.OnServerInvoke = teleport
+end
+
+return Shop
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="25">
+      <Properties>
+        <string name="Name">ShotService</string>
+        <string name="Source"><![CDATA[--!strict
+-- ゴムを引く・離す（撃つ）を受け取り、弾の飛び方と当たり判定をサーバーで決めるモジュール。
+-- 手元から届くのは「ねらった点」と「引いていた秒数」だけ。引いた秒数はサーバーの時計で確かめ、
+-- 威力・飛び方・当たり・ダメージはすべてここで決める（チートで一撃にされないため）。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
+local PlayerData = require(script.Parent.PlayerData)
+local TargetService = require(script.Parent.TargetService)
+local Followers = require(script.Parent.Followers)
+local Remotes = ReplicatedStorage.Remotes
+
+local ShotService = {}
+
+local STEP = 1 / 60 -- 当たり判定を調べる間隔（秒）
+local LATENCY_SLACK = 0.35 -- 通信の遅れとして認める秒数
+local MAX_AIM_DISTANCE = 600
+
+local pullStarted: { [Player]: number } = {}
+local lastShot: { [Player]: number } = {}
+local stunnedUntil: { [Player]: number } = {}
+
+--[[
+	値が普通の数か（NaN や無限大ではないか）。
+	@param n 調べる値
+	@return 普通の数なら true
+]]
+local function finite(n: any): boolean
+	return type(n) == "number" and n == n and n > -math.huge and n < math.huge
+end
+
+--[[
+	弾の通り道をたどって、最初に当たったものを探す。
+	@param origin 撃ち出す点
+	@param velocity 最初の速度
+	@param ignore 当たり判定から外すもの（撃った人のキャラクターなど）
+	@return 当たった結果（無ければ nil）と、当たるまでの秒数
+]]
+local function trace(origin: Vector3, velocity: Vector3, ignore: { Instance }): (RaycastResult?, number)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.IgnoreWater = true
+	local t = 0
+	local from = origin
+	while t < Config.ShotMaxTime do
+		t += STEP
+		local to = Ballistics.positionAt(origin, velocity, t)
+		local hit = workspace:Raycast(from, to - from, params)
+		if hit then
+			return hit, t
+		end
+		from = to
+	end
+	return nil, t
+end
+
+--[[
+	ゴムを引き始めた（ボタンを押した）。
+	@param player プレイヤー
+]]
+local function onPullStart(player: Player)
+	if os.clock() < (stunnedUntil[player] or 0) then
+		return
+	end
+	pullStarted[player] = os.clock()
+end
+
+--[[
+	ゴムを離した（撃った）。サーバーで確かめてから弾を飛ばす。
+	@param player プレイヤー
+	@param aim ねらった点
+	@param clientHeld 手元で数えた、引いていた秒数
+]]
+local function onShoot(player: Player, aim: any, clientHeld: any)
+	local started = pullStarted[player]
+	pullStarted[player] = nil
+	local data = PlayerData.get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not started or not data or not root or typeof(aim) ~= "Vector3" or not finite(clientHeld) then
+		return
+	end
+	if not (finite(aim.X) and finite(aim.Y) and finite(aim.Z)) or (aim - root.Position).Magnitude > MAX_AIM_DISTANCE then
+		return
+	end
+	local now = os.clock()
+	-- 連射しすぎない（本体ごとの間隔。少しだけ余裕を見る）
+	if now - (lastShot[player] or 0) < Config.Frames[data.frame].interval * 0.85 then
+		return
+	end
+
+	-- 引いていた秒数：手元の値を信じるのは、サーバーで測った時間の範囲内だけ
+	local elapsed = now - started
+	local held = math.clamp(clientHeld, math.max(elapsed - LATENCY_SLACK, 0), elapsed)
+	local ratio = Rules.pullRatio(held)
+	if Rules.isSnap(ratio) then
+		stunnedUntil[player] = now + Config.SnapStun
+		Remotes.ShotResult:FireClient(player, { kind = "snap" })
+		return
+	end
+	lastShot[player] = now
+
+	local origin = Ballistics.muzzle(root, aim)
+	local velocity = Ballistics.launchVelocity(origin, aim, Rules.speedFactor(ratio))
+	-- まわりの人の画面にも、同じ弾を飛ばしてもらう
+	Remotes.ShotFired:FireAllClients(player.UserId, origin, velocity, data.ammo, data.passes.gold == true)
+
+	local ignore: { Instance } = { Followers.root() }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	local hit, flightTime = trace(origin, velocity, ignore)
+	local target = hit and TargetService.fromPart(hit.Instance)
+
+	-- ダメージは、弾が見た目で届く時間に合わせて与える
+	task.delay(flightTime, function()
+		if not hit then
+			Remotes.ShotResult:FireClient(player, { kind = "miss" })
+			return
+		end
+		if not target then
+			Remotes.ShotResult:FireClient(player, { kind = "miss", position = hit.Position })
+			return
+		end
+		local weak = hit.Instance.Name == "Weak"
+		local damage, just = Rules.shotDamage(data, target.area, ratio, weak)
+		if damage <= 0 then
+			local need = Config.Ammo[Config.Areas[target.area].ammo]
+			Remotes.ShotResult:FireClient(player, { kind = "kakin", position = hit.Position, need = need.name })
+			return
+		end
+		local broke = TargetService.damage(target, player, damage, just, weak)
+		Remotes.ShotResult:FireClient(player, {
+			kind = "hit",
+			position = hit.Position,
+			damage = damage,
+			weak = weak,
+			just = just,
+			broke = broke,
+		})
+	end)
+end
+
+--[[
+	リモートをつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function ShotService.start()
+	Remotes.PullStart.OnServerEvent:Connect(onPullStart)
+	Remotes.Shoot.OnServerEvent:Connect(onShoot)
+	Players.PlayerRemoving:Connect(function(player)
+		pullStarted[player] = nil
+		lastShot[player] = nil
+		stunnedUntil[player] = nil
+	end)
+end
+
+return ShotService
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="26">
+      <Properties>
+        <string name="Name">Slingshot</string>
+        <string name="Source"><![CDATA[--!strict
+-- キャラクターの右手に、Y字のスリングショット（ゴムパチ）を持たせるモジュール。
+-- 本体の段階で色と質感が変わり、ゲームパス「金のスリングショット」を持っていれば金色になる。
+-- 見た目だけで、当たり判定には使わない。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Slingshot = {}
+
+local GOLD = Color3.fromRGB(255, 205, 50)
+
+--[[
+	見た目だけの小さな部品を作って、手に溶接する。
+	@param hand 手のパーツ
+	@param size 大きさ
+	@param offset 手から見た位置と向き
+	@param color 色
+	@param material 質感
+	@param parent 入れ物
+	@return 作った部品
+]]
+local function piece(hand: BasePart, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CFrame = hand.CFrame * offset
+	p.Parent = parent
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hand
+	weld.Part1 = p
+	weld.Parent = p
+	return p
+end
+
+--[[
+	プレイヤーの今のスリングショットを作り直す（本体を買い替えたとき・パスを買ったとき）。
+	@param player プレイヤー
+]]
+function Slingshot.refresh(player: Player)
+	local character = player.Character
+	local data = PlayerData.get(player)
+	if not character or not data then
+		return
+	end
+	local hand = (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")) :: BasePart?
+	if not hand then
+		return
+	end
+	local old = character:FindFirstChild("Gomupachi")
+	if old then
+		old:Destroy()
+	end
+	local frame = Config.Frames[data.frame]
+	local gold = data.passes.gold == true
+	local color = if gold then GOLD else frame.color
+	local material = if gold then Enum.Material.Foil else ((Enum.Material :: any)[frame.material] or Enum.Material.Wood)
+
+	local model = Instance.new("Model")
+	model.Name = "Gomupachi"
+	-- 持ち手（手から上へのびる棒）と、Y字の2本の先
+	local handle = piece(hand, Vector3.new(0.35, 1.4, 0.35), CFrame.new(0, -0.2, -0.6), color, material, model)
+	local left = piece(hand, Vector3.new(0.25, 1.1, 0.25), CFrame.new(-0.35, 0.8, -0.6) * CFrame.Angles(0, 0, math.rad(25)), color, material, model)
+	local right = piece(hand, Vector3.new(0.25, 1.1, 0.25), CFrame.new(0.35, 0.8, -0.6) * CFrame.Angles(0, 0, math.rad(-25)), color, material, model)
+	handle.Name = "Handle"
+
+	-- ゴム（2本の先をつなぐ線）
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.5, 0)
+	a0.Parent = left
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0.5, 0)
+	a1.Parent = right
+	local band = Instance.new("Beam")
+	band.Name = "Band"
+	band.Attachment0 = a0
+	band.Attachment1 = a1
+	band.Width0 = 0.12
+	band.Width1 = 0.12
+	band.Color = ColorSequence.new(Color3.fromRGB(230, 80, 80))
+	band.FaceCamera = true
+	band.Parent = left
+	model.Parent = character
+end
+
+--[[
+	キャラクターが出るたびにスリングショットを持たせる。サーバー起動時に1回だけ呼ぶ。
+]]
+function Slingshot.start()
+	local function watch(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("HumanoidRootPart", 10)
+			task.wait(0.2)
+			Slingshot.refresh(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	-- 読み込みが終わった時点のキャラクターにも持たせる
+	PlayerData.loaded.Event:Connect(function(player: Player)
+		Slingshot.refresh(player)
+	end)
+end
+
+return Slingshot
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="27">
+      <Properties>
+        <string name="Name">TargetService</string>
+        <string name="Source"><![CDATA[--!strict
+-- 壊す相手（カチコチになった町のもの）を出し、ダメージを受け、壊れたらごほうびを配るモジュール。
+-- 体力はサーバーだけが持つ。壊れたときは全員に知らせ、破片の演出は各自の画面だけで行う（重くしないため）。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local World = require(script.Parent.World)
+local PlayerData = require(script.Parent.PlayerData)
+local Remotes = ReplicatedStorage.Remotes
+
+local TargetService = {}
+
+local BOSS_SHARE = 0.03 -- ボスに最大体力のこの割合以上ダメージを与えた人は、倒したことになる
+
+type Target = {
+	id: number,
+	model: Model,
+	body: BasePart,
+	area: number,
+	boss: boolean,
+	kind: Config.TargetKind,
+	hp: number,
+	maxHp: number,
+	slot: number, -- 置き場の番号（ボスは 0）
+	damageBy: { [Player]: number },
+	bar: Frame,
+}
+
+local folder: Folder
+local targets: { [number]: Target } = {}
+local bySlot: { [string]: Target } = {} -- "エリア:置き場" → 今そこにいる相手
+local nextId = 0
+local combos: { [Player]: { count: number, last: number } } = {}
+
+--[[
+	固定のパーツを作る小さな道具。
+	@param props 設定するプロパティ
+	@return Part
+]]
+local function part(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+--[[
+	相手の形から、パーツの大きさ・向きと、見た目の高さ・前面までの距離を決める。
+	Roblox の円柱は横向き（X 軸）なので、立てたり正面に向けたりするために回す。
+	@param kind 相手の種類
+	@param scale 大きさの倍率
+	@return パーツの大きさ、回転、高さ、前面までの距離
+]]
+local function shapeOf(kind: Config.TargetKind, scale: number): (Vector3, CFrame, number, number)
+	local w, h, d = kind.size[1] * scale, kind.size[2] * scale, kind.size[3] * scale
+	if kind.shape == "cylinder" then
+		-- 縦に立てた円柱：直径 w、高さ h
+		return Vector3.new(h, w, w), CFrame.Angles(0, 0, math.rad(90)), h, w / 2
+	elseif kind.shape == "disc" then
+		-- こちらを向いて立つ円盤（せんべい・小判）：直径 w、厚み h
+		return Vector3.new(h, w, w), CFrame.Angles(0, math.rad(90), 0), w, h / 2
+	elseif kind.shape == "ball" then
+		return Vector3.new(w, w, w), CFrame.new(), w, w / 2
+	end
+	return Vector3.new(w, h, d), CFrame.new(), h, d / 2
+end
+
+--[[
+	体力バーを頭の上に付ける。
+	@param body 体のパーツ
+	@param height 見た目の高さ
+	@param boss ボスなら名前も出す
+	@param name 名前
+	@return バーの中身（体力の割合で横幅を変える）
+]]
+local function addHealthBar(body: BasePart, height: number, boss: boolean, name: string): Frame
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Hp"
+	gui.Size = if boss then UDim2.fromScale(16, 2.4) else UDim2.fromScale(5, 0.6)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height / 2 + (if boss then 3 else 1.2), 0)
+	gui.MaxDistance = if boss then 400 else 140
+	gui.AlwaysOnTop = false
+	gui.Parent = body
+	if boss then
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.fromScale(1, 0.55)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.FredokaOne
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(255, 230, 90)
+		title.TextStrokeTransparency = 0.2
+		title.Text = "ボス：" .. name
+		title.Parent = gui
+	end
+	local back = Instance.new("Frame")
+	back.Size = if boss then UDim2.fromScale(1, 0.4) else UDim2.fromScale(1, 1)
+	back.Position = if boss then UDim2.fromScale(0, 0.58) else UDim2.fromScale(0, 0)
+	back.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = if boss then Color3.fromRGB(255, 80, 80) else Color3.fromRGB(110, 230, 110)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	return fill
+end
+
+--[[
+	相手を1つ作って置く。顔（目と「ムッ」とした口）と、光る弱点を正面に付ける。
+	@param areaIndex エリア番号
+	@param slotIndex 置き場の番号（ボスは 0）
+	@param base 台の上面の中心
+	@return 作った相手
+]]
+local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): Target
+	local area = Config.Areas[areaIndex]
+	local boss = slotIndex == 0
+	local kind = if boss then area.boss else area.targets[math.random(1, #area.targets)]
+	local size, turn, height, front = shapeOf(kind, 1)
+	local center = base.Position + Vector3.new(0, height / 2, 0)
+
+	nextId += 1
+	local model = Instance.new("Model")
+	model.Name = kind.name
+	local body = part({
+		Name = "Body",
+		Shape = if kind.shape == "ball" then Enum.PartType.Ball elseif kind.shape == "block" then Enum.PartType.Block else Enum.PartType.Cylinder,
+		Size = size,
+		CFrame = CFrame.new(center) * turn,
+		Color = kind.color,
+		Material = (Enum.Material :: any)[kind.material] or Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	model.PrimaryPart = body
+
+	-- 顔：大きさに合わせた目と口（正面 = デッキのある +Z 側）
+	local s = math.min(size.Y, height, 8) / 4
+	local faceZ = center.Z + front + 0.05
+	for _, x in { -0.55, 0.55 } do
+		part({ Name = "Eye", Shape = Enum.PartType.Ball, Size = Vector3.new(0.5, 0.5, 0.5) * s, Color = Color3.fromRGB(30, 30, 40), CFrame = CFrame.new(center.X + x * s, center.Y + 0.35 * s, faceZ), CanCollide = false, Parent = model })
+		-- 「ムッ」とした太い眉（ななめ）
+		part({ Name = "Brow", Size = Vector3.new(0.6, 0.14, 0.1) * s, Color = Color3.fromRGB(30, 30, 40), CFrame = CFrame.new(center.X + x * s, center.Y + 0.75 * s, faceZ) * CFrame.Angles(0, 0, math.rad(if x < 0 then -20 else 20)), CanCollide = false, Parent = model })
+	end
+	part({ Name = "Mouth", Size = Vector3.new(0.7, 0.12, 0.1) * s, Color = Color3.fromRGB(30, 30, 40), CFrame = CFrame.new(center.X, center.Y - 0.35 * s, faceZ), CanCollide = false, Parent = model })
+
+	-- 弱点：正面のどこかに光る点（毎回少しずつ場所が変わる）
+	local weakSize = math.clamp(math.min(size.Y, height) * 0.28, 0.7, 3)
+	local spread = math.max(math.min(size.Y, height) * 0.25, 0.3)
+	local weakPos = Vector3.new(center.X + (math.random() - 0.5) * 2 * spread, center.Y + (math.random() - 0.5) * 2 * spread, faceZ + weakSize * 0.2)
+	local weak = part({ Name = "Weak", Shape = Enum.PartType.Ball, Size = Vector3.new(weakSize, weakSize, weakSize), Color = Color3.fromRGB(255, 240, 120), Material = Enum.Material.Neon, CFrame = CFrame.new(weakPos), CanCollide = false, Parent = model })
+	local light = Instance.new("PointLight")
+	light.Color = weak.Color
+	light.Range = 6
+	light.Brightness = 2
+	light.Parent = weak
+
+	local maxHp = Rules.targetHp(areaIndex, boss)
+	local bar = addHealthBar(body, height, boss, kind.name)
+	model:SetAttribute("TargetId", nextId)
+	model:SetAttribute("Area", areaIndex)
+	model:SetAttribute("Boss", boss)
+	model.Parent = folder
+
+	local target: Target = {
+		id = nextId,
+		model = model,
+		body = body,
+		area = areaIndex,
+		boss = boss,
+		kind = kind,
+		hp = maxHp,
+		maxHp = maxHp,
+		slot = slotIndex,
+		damageBy = {},
+		bar = bar,
+	}
+	targets[nextId] = target
+	bySlot[areaIndex .. ":" .. slotIndex] = target
+	return target
+end
+
+--[[
+	置き場に相手を出す。上に積む置き場は、下の相手がいるときだけ、その上に乗せる。
+	@param areaIndex エリア番号
+	@param slotIndex 置き場の番号
+	@return 出せたら true
+]]
+local function fillSlot(areaIndex: number, slotIndex: number): boolean
+	if bySlot[areaIndex .. ":" .. slotIndex] then
+		return true
+	end
+	local slot = World.slots(areaIndex)[slotIndex]
+	local base = slot.cframe
+	if slot.restsOn then
+		local below = bySlot[areaIndex .. ":" .. slot.restsOn]
+		if not below then
+			return false
+		end
+		local _, _, belowHeight = shapeOf(below.kind, 1)
+		base = CFrame.new(below.body.Position + Vector3.new(0, belowHeight / 2, 0))
+	end
+	spawnTarget(areaIndex, slotIndex, base)
+	return true
+end
+
+--[[
+	コンボを1つ進める（前に壊してから ComboWindow 秒以内なら続く）。
+	@param player プレイヤー
+	@return 今のコンボ数
+]]
+local function addCombo(player: Player): number
+	local now = os.clock()
+	local combo = combos[player]
+	if combo and now - combo.last <= Config.ComboWindow then
+		combo.count += 1
+		combo.last = now
+	else
+		combo = { count = 1, last = now }
+		combos[player] = combo
+	end
+	return combo.count
+end
+
+--[[
+	1人にごほうび（コイン・欠片・なかま・ボス撃破）を渡し、画面に知らせる。
+	@param player プレイヤー
+	@param target 壊れた相手
+	@param just とどめがジャストだったか（とどめを刺した本人だけ）
+	@param weak とどめが弱点だったか（とどめを刺した本人だけ）
+]]
+local function reward(player: Player, target: Target, just: boolean, weak: boolean)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local skilled = just or weak
+	local coins = Rules.breakCoins(data, target.area, target.boss, skilled)
+	data.coins += coins
+	data.breaks += 1
+	Rules.addFragments(data, target.area, if target.boss then Config.BossFragments else 1)
+
+	local combo = addCombo(player)
+	if combo > data.bestCombo then
+		data.bestCombo = combo
+	end
+
+	local nakama = Rules.rollNakama(target.area, target.boss, just, weak)
+	local nakamaInfo = nil
+	if nakama then
+		Rules.addNakama(data, nakama)
+		nakamaInfo = { name = Rules.nakamaName(nakama), rarity = nakama.rarity, shiny = nakama.shiny, cps = Rules.nakamaCps(nakama) }
+	end
+
+	local unlocked = nil
+	if target.boss and Rules.beatBoss(data, target.area) then
+		unlocked = data.unlocked
+	end
+
+	PlayerData.sync(player)
+	if nakama then
+		PlayerData.sendNakama(player)
+	end
+	Remotes.Reward:FireClient(player, {
+		coins = coins,
+		combo = combo,
+		rank = Rules.comboRank(combo),
+		nakama = nakamaInfo,
+		boss = target.boss,
+		bossName = if target.boss then target.kind.name else nil,
+		unlocked = unlocked,
+		unlockedName = if unlocked then Config.Areas[unlocked].name else nil,
+		position = target.body.Position,
+	})
+end
+
+--[[
+	相手を壊す。ごほうびを配り、全員の画面に破片を出させ、上に乗っていた相手を連鎖させる。
+	@param target 壊れた相手
+	@param killer とどめを刺したプレイヤー
+	@param just とどめがジャストだったか
+	@param weak とどめが弱点だったか
+]]
+local function breakTarget(target: Target, killer: Player?, just: boolean, weak: boolean)
+	if not targets[target.id] then
+		return
+	end
+	targets[target.id] = nil
+	bySlot[target.area .. ":" .. target.slot] = nil
+
+	if target.boss then
+		-- ボスは、十分にダメージを与えた全員が倒したことになる
+		for player, dealt in target.damageBy do
+			if player.Parent and dealt >= target.maxHp * BOSS_SHARE then
+				reward(player, target, player == killer and just, player == killer and weak)
+			end
+		end
+		local name = if killer then killer.DisplayName else "みんな"
+		Remotes.Notify:FireAllClients(string.format("%s たちが ボス「%s」を元に戻した！", name, target.kind.name))
+	elseif killer and killer.Parent then
+		reward(killer, target, just, weak)
+	end
+
+	local size, turn = shapeOf(target.kind, 1)
+	Remotes.TargetBroken:FireAllClients({
+		cframe = CFrame.new(target.body.Position) * turn,
+		size = size,
+		color = target.kind.color,
+		material = target.kind.material,
+		boss = target.boss,
+		area = target.area,
+		nakamaColor = Config.Areas[target.area].tint,
+	})
+	target.model:Destroy()
+
+	-- 上に積まれていた相手は、支えを失って大きなダメージを受ける（連鎖崩落）
+	if not target.boss then
+		for i, slot in World.slots(target.area) do
+			if slot.restsOn == target.slot then
+				local above = bySlot[target.area .. ":" .. i]
+				if above then
+					task.delay(0.15, function()
+						TargetService.damage(above, killer, above.maxHp * Config.ChainDamage, false, false)
+					end)
+				end
+			end
+		end
+	end
+
+	-- しばらくしたら、また出てくる
+	task.delay(if target.boss then Config.BossRespawnSeconds else Config.RespawnSeconds, function()
+		if target.boss then
+			spawnTarget(target.area, 0, World.bossCFrame(target.area))
+		else
+			fillSlot(target.area, target.slot)
+		end
+	end)
+end
+
+--[[
+	相手にダメージを与える。体力が0になったら壊す。
+	@param target 相手
+	@param player 撃ったプレイヤー（連鎖などで分からないときは nil）
+	@param amount ダメージ
+	@param just ジャストだったか
+	@param weak 弱点だったか
+	@return 壊れたら true
+]]
+function TargetService.damage(target: Target, player: Player?, amount: number, just: boolean, weak: boolean): boolean
+	if not targets[target.id] or amount <= 0 then
+		return false
+	end
+	target.hp -= amount
+	if player then
+		target.damageBy[player] = (target.damageBy[player] or 0) + amount
+	end
+	target.bar.Size = UDim2.fromScale(math.clamp(target.hp / target.maxHp, 0, 1), 1)
+	if target.hp <= 0 then
+		breakTarget(target, player, just, weak)
+		return true
+	end
+	return false
+end
+
+--[[
+	パーツから、それが属する相手を探す。
+	@param instance 弾が当たったパーツ
+	@return 相手（相手でなければ nil）
+]]
+function TargetService.fromPart(instance: Instance): Target?
+	local model = instance:FindFirstAncestorOfClass("Model")
+	local id = model and model:GetAttribute("TargetId")
+	if type(id) == "number" then
+		return targets[id]
+	end
+	return nil
+end
+
+--[[
+	相手の置き場所のフォルダ（弾の当たり判定で使う）。
+	@return フォルダ
+]]
+function TargetService.folder(): Folder
+	return folder
+end
+
+--[[
+	全エリアに相手を並べ、見張りを始める。サーバー起動時に1回だけ呼ぶ（World.build の後）。
+]]
+function TargetService.start()
+	folder = Instance.new("Folder")
+	folder.Name = "Targets"
+	folder.Parent = workspace
+	for areaIndex in Config.Areas do
+		for slotIndex in World.slots(areaIndex) do
+			fillSlot(areaIndex, slotIndex)
+		end
+		spawnTarget(areaIndex, 0, World.bossCFrame(areaIndex))
+	end
+	-- 上に積む置き場は、下が出たあとに埋まるので、ときどき見回って埋める
+	task.spawn(function()
+		while true do
+			task.wait(Config.RespawnSeconds)
+			for areaIndex in Config.Areas do
+				for slotIndex in World.slots(areaIndex) do
+					fillSlot(areaIndex, slotIndex)
+				end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		combos[player] = nil
+		for _, target in targets do
+			target.damageBy[player] = nil
+		end
+	end)
+end
+
+return TargetService
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="28">
+      <Properties>
+        <string name="Name">World</string>
+        <string name="Source"><![CDATA[--!strict
+-- 町（10のエリア）を、ゲーム開始時にコードで組み立てるモジュール。
+-- 各エリアは「撃つ台（デッキ）」と、その先に相手が並ぶ「壊し場」でできている。
+-- デッキから見て前（-Z の向き）に相手が並ぶ。エリアは X 方向に横一列に並べる。
+
+local Lighting = game:GetService("Lighting")
+
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
+local World = {}
+
+local AREA_SPACING = 220 -- エリア同士の間隔（流れ弾がとなりのエリアに届かない距離）
+local FIELD_LENGTH = 150
+local GROUND_TOP = -3 -- 地面の上面の高さ（台はここから立てる）
+
+export type Slot = { cframe: CFrame, restsOn: number? }
+
+--[[
+	エリアのデッキ（撃つ台）の中心。
+	@param areaIndex エリア番号
+	@return 位置
+]]
+function World.deckPosition(areaIndex: number): Vector3
+	return Vector3.new((areaIndex - 1) * AREA_SPACING, 3, 0)
+end
+
+--[[
+	エリアに入ったときに立つ場所（デッキの上で、前を向く）。
+	@param areaIndex エリア番号
+	@return CFrame
+]]
+function World.standCFrame(areaIndex: number): CFrame
+	local p = World.deckPosition(areaIndex) + Vector3.new(0, 4, 2)
+	return CFrame.lookAt(p, p + Vector3.new(0, 0, -1))
+end
+
+--[[
+	ふつうの相手を置く場所の一覧（12か所）。後ろの列ほど遠く、台が高い。
+	9〜12番目は1〜4番目の「上に積んだ」場所で、下が壊れると連鎖して崩れる。
+	置く高さは相手の大きさで変わるので、ここでは台の上面の中心を返す。
+	@param areaIndex エリア番号
+	@return 置き場の配列
+]]
+function World.slots(areaIndex: number): { Slot }
+	local origin = World.deckPosition(areaIndex)
+	local list: { Slot } = {}
+	local rows = {
+		{ z = -32, y = 0, xs = { -15, -5, 5, 15 } },
+		{ z = -52, y = 3, xs = { -18, -6, 6, 18 } },
+	}
+	for _, row in rows do
+		for _, x in row.xs do
+			table.insert(list, { cframe = CFrame.new(origin + Vector3.new(x, row.y, row.z)), restsOn = nil })
+		end
+	end
+	-- 3列目（いちばん遠い、高い台）
+	for _, x in { -10, 10 } do
+		table.insert(list, { cframe = CFrame.new(origin + Vector3.new(x, 8, -76)), restsOn = nil })
+	end
+	-- 1列目の上に積む4つ（y は下の相手の上に乗せるので、置くときに計算し直す）
+	for i = 1, 2 do
+		table.insert(list, { cframe = list[i + 1].cframe, restsOn = i + 1 })
+	end
+	return list
+end
+
+--[[
+	ボスの立つ場所（いちばん奥の真ん中）。
+	@param areaIndex エリア番号
+	@return 台の上面の中心
+]]
+function World.bossCFrame(areaIndex: number): CFrame
+	return CFrame.new(World.deckPosition(areaIndex) + Vector3.new(0, 2, -112))
+end
+
+--[[
+	固定のパーツを作る小さな道具。
+	@param props 設定するプロパティ
+	@return Part
+]]
+local function part(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+--[[
+	看板（板に文字）を作る。
+	@param cframe 板の位置と向き（文字は板の前面＝ +Z 側から読める）
+	@param size 板の大きさ
+	@param text 文字
+	@param color 板の色
+	@param parent 置く場所
+]]
+local function sign(cframe: CFrame, size: Vector3, text: string, color: Color3, parent: Instance)
+	local board = part({ Name = "Sign", Size = size, CFrame = cframe, Color = color, Parent = parent })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.PixelsPerStud = 40
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.2
+	label.Text = text
+	label.Parent = gui
+end
+
+--[[
+	エリア1つぶん（地面・デッキ・相手の台・看板・まわりの飾り）を作る。
+	@param index エリア番号
+	@param parent 置く場所
+]]
+local function buildArea(index: number, parent: Instance)
+	local area = Config.Areas[index]
+	local folder = Instance.new("Folder")
+	folder.Name = string.format("Area%02d", index)
+	folder.Parent = parent
+	local origin = World.deckPosition(index)
+
+	-- 地面（エリアごとの色）
+	part({
+		Name = "Field",
+		Size = Vector3.new(90, 1, FIELD_LENGTH),
+		CFrame = CFrame.new(origin + Vector3.new(0, -3.5, -FIELD_LENGTH / 2 + 15)),
+		Color = area.tint,
+		Material = Enum.Material.Grass,
+		Parent = folder,
+	})
+	-- デッキ（撃つ台）。地面から上面（origin.Y + 1）まで立てる
+	local deckTop = origin.Y + 1
+	part({
+		Name = "Deck",
+		Size = Vector3.new(30, deckTop - GROUND_TOP, 12),
+		CFrame = CFrame.new(origin.X, (deckTop + GROUND_TOP) / 2, origin.Z + 4),
+		Color = Color3.fromRGB(240, 200, 120),
+		Material = Enum.Material.WoodPlanks,
+		Parent = folder,
+	})
+	-- デッキの前の柵（ここから先には降りない目印）
+	part({
+		Name = "Rail",
+		Size = Vector3.new(30, 1.2, 0.6),
+		CFrame = CFrame.new(origin + Vector3.new(0, 1.6, -2)),
+		Color = Color3.fromRGB(255, 255, 255),
+		CanQuery = false,
+		Parent = folder,
+	})
+	-- エリア名の大きな看板（ボスの後ろの空に浮かべて、デッキから読めるようにする）
+	sign(CFrame.new(origin + Vector3.new(0, 26, -132)), Vector3.new(44, 8, 1), string.format("エリア%d  %s", index, area.name), Color3.fromRGB(240, 90, 90), folder)
+
+	-- 相手を乗せる台（地面から、置き場の高さまで）
+	for i, slot in World.slots(index) do
+		if not slot.restsOn then
+			local height = slot.cframe.Position.Y - GROUND_TOP
+			part({
+				Name = "Pedestal" .. i,
+				Size = Vector3.new(6, height, 6),
+				CFrame = CFrame.new(slot.cframe.Position - Vector3.new(0, height / 2, 0)),
+				Color = Color3.fromRGB(150, 120, 90),
+				Material = Enum.Material.WoodPlanks,
+				Parent = folder,
+			})
+		end
+	end
+	-- ボスの台（地面から、ボスの立つ高さまで）
+	local bossTop = World.bossCFrame(index).Position.Y
+	part({
+		Name = "BossStage",
+		Size = Vector3.new(30, bossTop - GROUND_TOP, 24),
+		CFrame = World.bossCFrame(index) - Vector3.new(0, (bossTop - GROUND_TOP) / 2, 0),
+		Color = Color3.fromRGB(90, 70, 110),
+		Material = Enum.Material.Slate,
+		Parent = folder,
+	})
+
+	-- 両側の塀（となりのエリアとの仕切り。昭和の町らしいブロック塀）
+	for _, side in { -1, 1 } do
+		part({
+			Name = "Wall",
+			Size = Vector3.new(2, 8, FIELD_LENGTH),
+			CFrame = CFrame.new(origin + Vector3.new(side * 46, 1, -FIELD_LENGTH / 2 + 15)),
+			Color = Color3.fromRGB(200, 195, 185),
+			Material = Enum.Material.Concrete,
+			Parent = folder,
+		})
+	end
+	-- エリア1だけ、空き地らしく土管を3本積む
+	if index == 1 then
+		-- 下の2本は地面に置き（中心 = 地面 + 半径）、上の1本はその間に乗せる
+		local low = GROUND_TOP + 2.75 - origin.Y
+		for i, offset in { Vector3.new(-30, low, 8), Vector3.new(-24, low, 8), Vector3.new(-27, low + 4.75, 8) } do
+			local pipe = part({
+				Name = "Dokan" .. i,
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(10, 5.5, 5.5),
+				Color = Color3.fromRGB(150, 150, 160),
+				Material = Enum.Material.Concrete,
+				Parent = folder,
+			})
+			pipe.CFrame = CFrame.new(origin + offset) * CFrame.Angles(0, math.rad(90), 0)
+		end
+	end
+end
+
+--[[
+	空・光・霧を、明るく見やすい昼の町にする。
+]]
+local function setupLighting()
+	Lighting.ClockTime = 14
+	Lighting.Brightness = 2.5
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
+	Lighting.GlobalShadows = true
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.25
+	atmosphere.Color = Color3.fromRGB(200, 225, 255)
+	atmosphere.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.6
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+	local color = Instance.new("ColorCorrectionEffect")
+	color.Saturation = 0.15
+	color.Contrast = 0.05
+	color.Parent = Lighting
+end
+
+--[[
+	町全体を作る。サーバー起動時に1回だけ呼ぶ。
+]]
+function World.build()
+	setupLighting()
+	local root = Instance.new("Folder")
+	root.Name = "Town"
+	root.Parent = workspace
+
+	-- 全エリアの下に敷く大きな地面（落ちないように）
+	part({
+		Name = "Ground",
+		Size = Vector3.new(AREA_SPACING * #Config.Areas + 200, 2, 400),
+		CFrame = CFrame.new(Vector3.new((#Config.Areas - 1) * AREA_SPACING / 2, -5, -40)),
+		Color = Color3.fromRGB(110, 170, 80),
+		Material = Enum.Material.Grass,
+		Parent = root,
+	})
+	for i in Config.Areas do
+		buildArea(i, root)
+	end
+
+	-- 最初に出てくる場所：エリア1のデッキの上で、前を向く
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(8, 1, 6)
+	spawn.CFrame = CFrame.new(World.deckPosition(1) + Vector3.new(0, 1.1, 5))
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.Duration = 0
+	spawn.Parent = root
+end
+
+return World
+]]></string>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="29">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="30">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="ModuleScript" referent="31">
+        <Properties>
+          <string name="Name">Effects</string>
+          <string name="Source"><![CDATA[--!strict
+-- 画面と空間の「派手な演出」をまとめたモジュール。
+-- テロップ・フラッシュ・画面の揺れ・紙吹雪・スピード線・光の柱を担当する。
+-- どれも見た目だけで、ゲームの結果には一切かかわらない（クライアントだけで動く）。
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Effects = {}
+
+local FONT = Enum.Font.FredokaOne
+local BASE_FOV = 70
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local overlay: ScreenGui? = nil
+local speedLinesOn = false
+local shakeUntil = 0
+local shakeStart = 0
+local shakePower = 0
+local fovTween: Tween? = nil
+
+-- 紙吹雪の色（駄菓子屋っぽいカラフルな色）
+local CONFETTI_COLORS = {
+	Color3.fromRGB(255, 90, 140),
+	Color3.fromRGB(255, 205, 60),
+	Color3.fromRGB(90, 200, 255),
+	Color3.fromRGB(130, 230, 120),
+	Color3.fromRGB(190, 120, 255),
+	Color3.fromRGB(255, 255, 255),
+}
+
+--[[
+	演出用の画面（いちばん手前に重ねる ScreenGui）を用意する。最初に1回だけ呼ぶ。
+]]
+function Effects.init()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Fx"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 10
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = player:WaitForChild("PlayerGui")
+	overlay = gui
+
+	-- 画面の揺れ：キャラクターのカメラをずらして揺らす（Scriptable カメラのときは何もしない）
+	RunService.RenderStepped:Connect(function()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and camera.CameraType ~= Enum.CameraType.Scriptable then
+			humanoid.CameraOffset = Effects.shakeOffset()
+		end
+	end)
+end
+
+--[[
+	演出用の画面を返す（まだ無ければ作る）。
+	@return ScreenGui
+]]
+local function layer(): ScreenGui
+	if not overlay then
+		Effects.init()
+	end
+	return overlay :: ScreenGui
+end
+
+--[[
+	画面の真ん中に、ポンッと弾むでっかいテロップを出す。
+	@param text 表示する文字
+	@param color 文字の色
+	@param slot 表示する高さ（"main" は上のほう、"sub" はその下）
+	@param duration 表示する秒数
+]]
+function Effects.banner(text: string, color: Color3, slot: string?, duration: number?)
+	local y = if slot == "sub" then 0.46 else 0.32
+	local height = if slot == "sub" then 0.08 else 0.13
+	local label = Instance.new("TextLabel")
+	label.Name = "Banner"
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, y)
+	label.Size = UDim2.fromScale(0.86, height)
+	label.BackgroundTransparency = 1
+	label.Font = FONT
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.Rotation = math.random(-6, 6)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 5
+	stroke.Color = Color3.fromRGB(30, 30, 60)
+	stroke.Parent = label
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0
+	scale.Parent = label
+	label.Parent = layer()
+
+	-- 0 → 大きめ → ちょうどいい大きさ、と弾ませる
+	local grow = TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.25 })
+	grow:Play()
+	grow.Completed:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 1 }):Play()
+		TweenService:Create(label, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Rotation = -label.Rotation * 0.5 }):Play()
+	end)
+	task.delay(duration or 1.2, function()
+		local fade = TweenInfo.new(0.3)
+		TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+		TweenService:Create(scale, fade, { Scale = 1.4 }):Play()
+		task.delay(0.35, function()
+			label:Destroy()
+		end)
+	end)
+end
+
+--[[
+	画面全体を一瞬だけ光らせる。
+	@param color 光の色
+	@param strength 濃さ（0〜1、大きいほど濃い）
+]]
+function Effects.flash(color: Color3, strength: number?)
+	local frame = Instance.new("Frame")
+	frame.Name = "Flash"
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BorderSizePixel = 0
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = 1 - (strength or 0.5)
+	frame.Parent = layer()
+	local fade = TweenService:Create(frame, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
+	fade:Play()
+	fade.Completed:Connect(function()
+		frame:Destroy()
+	end)
+end
+
+--[[
+	画面を揺らす。強い揺れが来たら、弱い揺れより優先する。
+	@param power 揺れの強さ（スタッド。0.3〜1.5くらい）
+	@param duration 揺れる秒数
+]]
+function Effects.shake(power: number, duration: number)
+	local now = os.clock()
+	if now < shakeUntil and power < shakePower then
+		return
+	end
+	shakePower = power
+	shakeStart = now
+	shakeUntil = now + duration
+end
+
+--[[
+	今の揺れのずれ（だんだん弱くなる）。
+	@return カメラのずれ
+]]
+function Effects.shakeOffset(): Vector3
+	local now = os.clock()
+	if now >= shakeUntil then
+		return Vector3.zero
+	end
+	local left = (shakeUntil - now) / math.max(shakeUntil - shakeStart, 0.01)
+	local p = shakePower * left
+	return Vector3.new((math.random() - 0.5) * 2 * p, (math.random() - 0.5) * 2 * p, (math.random() - 0.5) * 2 * p)
+end
+
+--[[
+	視野を一瞬広げて、勢いを感じさせる（ズームアウト → 戻る）。
+	@param amount 広げる角度
+]]
+function Effects.fovKick(amount: number)
+	if fovTween then
+		fovTween:Cancel()
+	end
+	camera.FieldOfView = BASE_FOV + amount
+	local back = TweenService:Create(camera, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = BASE_FOV })
+	fovTween = back
+	back:Play()
+end
+
+--[[
+	画面の上から紙吹雪を降らせる。
+	@param count 紙の枚数
+	@param colors 使う色（省略するとカラフル）
+]]
+function Effects.confetti(count: number, colors: { Color3 }?)
+	local palette = colors or CONFETTI_COLORS
+	for _ = 1, count do
+		local piece = Instance.new("Frame")
+		piece.Name = "Confetti"
+		piece.BorderSizePixel = 0
+		piece.AnchorPoint = Vector2.new(0.5, 0.5)
+		piece.Size = UDim2.fromOffset(math.random(8, 14), math.random(12, 20))
+		piece.BackgroundColor3 = palette[math.random(1, #palette)]
+		local startX = math.random()
+		piece.Position = UDim2.fromScale(startX, -0.05 - math.random() * 0.2)
+		piece.Rotation = math.random(0, 360)
+		piece.Parent = layer()
+		local time = 1.4 + math.random() * 1.2
+		local tween = TweenService:Create(piece, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.fromScale(startX + (math.random() - 0.5) * 0.3, 1.1),
+			Rotation = piece.Rotation + math.random(-540, 540),
+		})
+		tween:Play()
+		tween.Completed:Connect(function()
+			piece:Destroy()
+		end)
+	end
+end
+
+--[[
+	飛んでいる間、画面に流れる白い線（スピード線）を出したり止めたりする。
+	@param on 出すなら true
+]]
+function Effects.speedLines(on: boolean)
+	if on == speedLinesOn then
+		return
+	end
+	speedLinesOn = on
+	if not on then
+		return
+	end
+	task.spawn(function()
+		while speedLinesOn do
+			local line = Instance.new("Frame")
+			line.Name = "SpeedLine"
+			line.BorderSizePixel = 0
+			line.BackgroundColor3 = Color3.new(1, 1, 1)
+			line.BackgroundTransparency = 0.35
+			line.Size = UDim2.new(0, math.random(2, 4), 0.12 + math.random() * 0.15, 0)
+			local x = math.random()
+			line.Position = UDim2.fromScale(x, -0.3)
+			line.Parent = layer()
+			local tween = TweenService:Create(line, TweenInfo.new(0.28, Enum.EasingStyle.Linear), {
+				Position = UDim2.fromScale(x, 1.2),
+				BackgroundTransparency = 0.8,
+			})
+			tween:Play()
+			tween.Completed:Connect(function()
+				line:Destroy()
+			end)
+			task.wait(0.03)
+		end
+	end)
+end
+
+--[[
+	画面の部品の近くから、文字をふわっと浮かび上がらせて消す（「+16」など）。
+	@param text 表示する文字
+	@param color 文字の色
+	@param anchor 近くに出したい画面の部品
+]]
+function Effects.floatText(text: string, color: Color3, anchor: GuiObject)
+	local label = Instance.new("TextLabel")
+	label.Name = "FloatText"
+	label.BackgroundTransparency = 1
+	label.Font = FONT
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Size = UDim2.fromOffset(140, 30)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(30, 30, 60)
+	stroke.Parent = label
+	-- 画面上の位置（IgnoreGuiInset の演出画面に合わせて、上のすき間ぶんをずらす）
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	local pos = anchor.AbsolutePosition + anchor.AbsoluteSize / 2 + inset
+	label.Position = UDim2.fromOffset(pos.X + math.random(-30, 30), pos.Y + anchor.AbsoluteSize.Y * 0.6)
+	label.Parent = layer()
+	local tween = TweenService:Create(label, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = label.Position - UDim2.fromOffset(0, 50),
+		TextTransparency = 1,
+	})
+	TweenService:Create(stroke, TweenInfo.new(0.9), { Transparency = 1 }):Play()
+	tween:Play()
+	tween.Completed:Connect(function()
+		label:Destroy()
+	end)
+end
+
+--[[
+	空間の一点から、色つきの粒をバーンと飛び散らせる（命中・破壊・なかま出現など）。
+	@param position 場所
+	@param color 粒の色
+	@param amount 粒の数
+]]
+function Effects.burstAt(position: Vector3, color: Color3, amount: number?)
+	local holder = Instance.new("Part")
+	holder.Name = "Burst"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(1, 1, 1)
+	holder.Position = position
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Transparency = NumberSequence.new(0, 1)
+	emitter.Lifetime = NumberRange.new(0.6, 1.3)
+	emitter.Speed = NumberRange.new(18, 40)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, -30, 0)
+	emitter.LightEmission = 0.6
+	emitter.Rate = 0
+	emitter.Parent = holder
+	holder.Parent = workspace
+	emitter:Emit(amount or 60)
+	task.delay(2, function()
+		holder:Destroy()
+	end)
+end
+
+--[[
+	空まで届く光の柱を立てて、ゆっくり消す（レアななかまが出たとき）。
+	@param position 足もとの場所
+	@param color 光の色
+]]
+function Effects.beam(position: Vector3, color: Color3)
+	local pillar = Instance.new("Part")
+	pillar.Name = "RarityBeam"
+	pillar.Anchored = true
+	pillar.CanCollide = false
+	pillar.CanQuery = false
+	pillar.CanTouch = false
+	pillar.Shape = Enum.PartType.Cylinder
+	pillar.Material = Enum.Material.Neon
+	pillar.Color = color
+	pillar.Transparency = 0.3
+	pillar.Size = Vector3.new(120, 7, 7)
+	-- 円柱は横向きなので、立てるために Z 軸で90度回す
+	pillar.CFrame = CFrame.new(position + Vector3.new(0, 58, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 30
+	light.Brightness = 4
+	light.Parent = pillar
+	pillar.Parent = workspace
+	local fade = TweenService:Create(pillar, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+		Size = Vector3.new(120, 1, 1),
+	})
+	fade:Play()
+	fade.Completed:Connect(function()
+		pillar:Destroy()
+	end)
+end
+
+--[[
+	画面の部品を、息をするように大きくなったり小さくなったりさせ続ける（押してほしいボタンを目立たせる）。
+	@param target 動かす部品
+	@param amount 大きくなる割合（0.06 なら 6%）
+]]
+function Effects.pulse(target: GuiObject, amount: number)
+	local scale = target:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	scale.Parent = target
+	TweenService:Create(scale, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Scale = 1 + amount,
+	}):Play()
+end
+
+--[[
+	相手が壊れたとき、その形のまま細かい破片に割って、はじけ飛ばす（自分の画面だけで動く）。
+	破片は数秒で薄くなって消えるので、たくさん壊しても重くならない。
+	@param cframe 壊れた相手の位置と向き
+	@param size 壊れた相手の大きさ
+	@param color 色
+	@param material 質感の名前
+	@param pieces 1辺あたりの分け数（2〜3。ボスは多め）
+]]
+function Effects.debris(cframe: CFrame, size: Vector3, color: Color3, material: string, pieces: number)
+	local folder = workspace:FindFirstChild("Debris") or Instance.new("Folder")
+	folder.Name = "Debris"
+	folder.Parent = workspace
+	local mat = (Enum.Material :: any)[material] or Enum.Material.SmoothPlastic
+	local n = math.clamp(math.floor(pieces), 1, 4)
+	local chunk = size / n
+	local center = cframe.Position
+	for ix = 1, n do
+		for iy = 1, n do
+			for iz = 1, math.max(1, n - 1) do
+				local local3 = Vector3.new((ix - 0.5) / n - 0.5, (iy - 0.5) / n - 0.5, (iz - 0.5) / math.max(1, n - 1) - 0.5) * size
+				local p = Instance.new("Part")
+				p.Name = "Chip"
+				p.Size = chunk * (0.7 + math.random() * 0.25)
+				p.Color = color
+				p.Material = mat
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CFrame = cframe * CFrame.new(local3) * CFrame.Angles(math.random() * 0.6, math.random() * 0.6, math.random() * 0.6)
+				p.Parent = folder
+				local outward = (p.Position - center)
+				local dir = if outward.Magnitude > 0.01 then outward.Unit else Vector3.new(0, 1, 0)
+				p.AssemblyLinearVelocity = dir * (18 + math.random() * 22) + Vector3.new(0, 22 + math.random() * 18, 0)
+				p.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 20
+				task.delay(2.2, function()
+					TweenService:Create(p, TweenInfo.new(0.8), { Transparency = 1, Size = p.Size * 0.3 }):Play()
+				end)
+				task.delay(3.1, function()
+					p:Destroy()
+				end)
+			end
+		end
+	end
+end
+
+--[[
+	空間の一点に、ふわっと浮かんで消える文字（ダメージの数字・「カキン！」など）を出す。
+	@param position 場所
+	@param text 文字
+	@param color 文字の色
+	@param big 大きく出すなら true（弱点・とどめなど）
+]]
+function Effects.worldText(position: Vector3, text: string, color: Color3, big: boolean?)
+	local holder = Instance.new("Part")
+	holder.Name = "WorldText"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.Position = position
+	local gui = Instance.new("BillboardGui")
+	gui.Size = if big then UDim2.fromOffset(220, 70) else UDim2.fromOffset(150, 46)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Parent = holder
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = FONT
+	label.TextScaled = true
+	label.Text = text
+	label.TextColor3 = color
+	label.Rotation = math.random(-8, 8)
+	label.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(30, 30, 60)
+	stroke.Parent = label
+	holder.Parent = workspace
+	TweenService:Create(holder, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = position + Vector3.new(0, 4, 0) }):Play()
+	task.delay(0.6, function()
+		TweenService:Create(label, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+	end)
+	task.delay(1, function()
+		holder:Destroy()
+	end)
+end
+
+return Effects
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="32">
+        <Properties>
+          <string name="Name">Main</string>
+          <string name="Source"><![CDATA[--!strict
+-- 手元（クライアント）の入口。ねらい・ゴムを引く操作・ゲージ・弾の見た目・画面の更新・演出をまとめて動かす。
+-- 結果（当たり・ダメージ・ごほうび）はサーバーが決め、ここは見せ方だけを担当する。
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Rules = require(Shared:WaitForChild("Rules"))
+local Format = require(Shared:WaitForChild("Format"))
+local Ballistics = require(Shared:WaitForChild("Ballistics"))
+local Ui = require(script.Parent:WaitForChild("Ui"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local SoundTester = require(script.Parent:WaitForChild("SoundTester"))
+
+local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
+local Remotes = {
+	PullStart = RemotesFolder:WaitForChild("PullStart") :: RemoteEvent,
+	Shoot = RemotesFolder:WaitForChild("Shoot") :: RemoteEvent,
+	ShotFired = RemotesFolder:WaitForChild("ShotFired") :: RemoteEvent,
+	ShotResult = RemotesFolder:WaitForChild("ShotResult") :: RemoteEvent,
+	TargetBroken = RemotesFolder:WaitForChild("TargetBroken") :: RemoteEvent,
+	Reward = RemotesFolder:WaitForChild("Reward") :: RemoteEvent,
+	NakamaUpdated = RemotesFolder:WaitForChild("NakamaUpdated") :: RemoteEvent,
+	Notify = RemotesFolder:WaitForChild("Notify") :: RemoteEvent,
+	Buy = RemotesFolder:WaitForChild("Buy") :: RemoteFunction,
+	Teleport = RemotesFolder:WaitForChild("Teleport") :: RemoteFunction,
+}
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local GOLD = Color3.fromRGB(255, 205, 50)
+local DANGER = Color3.fromRGB(240, 80, 80)
+local AREA_SPACING = 220 -- World.luau と同じ値（今どのエリアにいるかを位置から求める）
+local PREVIEW_DOTS = 14
+
+Effects.init()
+local refs = Ui.build()
+
+local pulling = false
+local pullStart = 0
+local pullByButton = false -- ボタンで引き始めたか（パソコンでボタンを使ったときは画面の真ん中をねらう）
+local pullInput: InputObject? = nil -- 引き始めた指やボタン（その指が離れたときに撃つ）
+local stunnedUntil = 0
+local lastShot = 0
+local lastTick = 0
+local comboShownAt = 0
+local lastKakinToast = 0
+local openKey: string? = nil
+
+---------------------------------------------------------------------------
+-- 見た目だけの入れ物（ねらいの点線・自分の弾）
+---------------------------------------------------------------------------
+
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "LocalShots"
+fxFolder.Parent = workspace
+
+local previewDots: { Part } = {}
+for i = 1, PREVIEW_DOTS do
+	local dot = Instance.new("Part")
+	dot.Name = "AimDot"
+	dot.Shape = Enum.PartType.Ball
+	dot.Size = Vector3.new(0.35, 0.35, 0.35) * (1 - i / (PREVIEW_DOTS * 1.6))
+	dot.Material = Enum.Material.Neon
+	dot.Color = Color3.fromRGB(255, 255, 255)
+	dot.Anchored = true
+	dot.CanCollide = false
+	dot.CanQuery = false
+	dot.CanTouch = false
+	dot.Transparency = 1
+	dot.Parent = fxFolder
+	previewDots[i] = dot
+end
+
+--[[
+	ねらいの当たり判定から外すもの（自分のキャラクター・破片・ついてくるなかま・見た目の弾）。
+	@return 外すものの一覧
+]]
+local function ignoreList(): { Instance }
+	local list: { Instance } = { fxFolder }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(list, other.Character)
+		end
+	end
+	for _, name in { "Debris", "Followers" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
+	end
+	return list
+end
+
+--[[
+	パソコン（マウスでねらう）かどうか。
+	@return マウスでねらうなら true
+]]
+local function usesMouse(): boolean
+	return UserInputService.MouseEnabled and not UserInputService.TouchEnabled
+end
+
+--[[
+	ねらいの目印がある画面上の位置（ビューポートの座標）。
+	@return 画面上の点
+]]
+local function aimScreenPoint(): Vector2
+	if usesMouse() and not pullByButton then
+		return UserInputService:GetMouseLocation()
+	end
+	local size = camera.ViewportSize
+	return Vector2.new(size.X * 0.5, size.Y * 0.45 + GuiService:GetGuiInset().Y)
+end
+
+--[[
+	ねらっている3Dの点を求める（目印の先にある最初の物、何もなければ遠くの点）。
+	@return ねらう点
+]]
+local function aimPoint(): Vector3
+	local screen = aimScreenPoint()
+	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignoreList()
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
+	return if hit then hit.Position else ray.Origin + ray.Direction * 200
+end
+
+--[[
+	自分のキャラクターの HumanoidRootPart。
+	@return パーツ（いなければ nil）
+]]
+local function rootPart(): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+---------------------------------------------------------------------------
+-- 弾の見た目
+---------------------------------------------------------------------------
+
+--[[
+	弾を1つ飛ばして見せる（当たり判定はサーバー。ここでは何かにぶつかったら止めて消すだけ）。
+	@param origin 撃ち出す点
+	@param velocity 最初の速度
+	@param ammoTier 弾の段階（色と大きさ）
+	@param gold 金のスリングショットなら光る跡を付ける
+]]
+local function flyProjectile(origin: Vector3, velocity: Vector3, ammoTier: number, gold: boolean)
+	local ammo = Config.Ammo[ammoTier] or Config.Ammo[1]
+	local ball = Instance.new("Part")
+	ball.Name = "Shot"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(ammo.size, ammo.size, ammo.size)
+	ball.Color = ammo.color
+	ball.Material = if gold then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.CFrame = CFrame.new(origin)
+	ball.Parent = fxFolder
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, ammo.size * 0.3, 0)
+	a0.Parent = ball
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -ammo.size * 0.3, 0)
+	a1.Parent = ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.25
+	trail.Color = ColorSequence.new(if gold then GOLD else Color3.new(1, 1, 1))
+	trail.Transparency = NumberSequence.new(0.3, 1)
+	trail.LightEmission = if gold then 1 else 0.3
+	trail.Parent = ball
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignoreList()
+	task.spawn(function()
+		local started = os.clock()
+		local from = origin
+		while true do
+			local t = os.clock() - started
+			local to = Ballistics.positionAt(origin, velocity, t)
+			local hit = workspace:Raycast(from, to - from, params)
+			if hit then
+				ball.Position = hit.Position
+				break
+			end
+			ball.Position = to
+			from = to
+			if t > Config.ShotMaxTime then
+				break
+			end
+			RunService.RenderStepped:Wait()
+		end
+		ball.Transparency = 1
+		task.delay(0.3, function()
+			ball:Destroy()
+		end)
+	end)
+end
+
+---------------------------------------------------------------------------
+-- ゴムを引く・離す
+---------------------------------------------------------------------------
+
+--[[
+	ゲージを空に戻す。
+]]
+local function resetMeter()
+	refs.meterFill.Size = UDim2.fromScale(0.5, 0)
+	refs.meterStroke.Enabled = false
+	refs.justLabel.Visible = false
+	for _, dot in previewDots do
+		dot.Transparency = 1
+	end
+end
+
+--[[
+	ゴムを引き始める。
+	@param byButton 画面のボタンで引き始めたなら true
+]]
+local function startPull(byButton: boolean, input: InputObject)
+	local now = os.clock()
+	local frame = Config.Frames[player:GetAttribute("Frame") or 1] or Config.Frames[1]
+	if pulling or now < stunnedUntil or now - lastShot < frame.interval or not rootPart() then
+		return
+	end
+	pulling = true
+	pullByButton = byButton
+	pullInput = input
+	pullStart = now
+	lastTick = 0
+	Remotes.PullStart:FireServer()
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.AutoRotate = false -- 引いている間は、ねらう方を向き続ける
+	end
+end
+
+--[[
+	ゴムを離して撃つ。手元ですぐ弾を飛ばして見せ、結果はサーバーからの返事で見せる。
+]]
+local function release()
+	if not pulling then
+		return
+	end
+	pulling = false
+	pullInput = nil
+	local now = os.clock()
+	local held = now - pullStart
+	local aim = aimPoint()
+	Remotes.Shoot:FireServer(aim, held)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.AutoRotate = true
+	end
+	resetMeter()
+
+	local ratio = Rules.pullRatio(held)
+	local root = rootPart()
+	if Rules.isSnap(ratio) or not root then
+		return -- 切れたことはサーバーからの返事で見せる
+	end
+	lastShot = now
+	local origin = Ballistics.muzzle(root, aim)
+	flyProjectile(origin, Ballistics.launchVelocity(origin, aim, Rules.speedFactor(ratio)), player:GetAttribute("Ammo") or 1, player:GetAttribute("Pass_gold") == true)
+	Sounds.play("shoot", 0.9 + 0.3 * math.min(ratio, 1))
+	Effects.fovKick(4)
+	if Rules.isJust(ratio) then
+		Sounds.play("just")
+		Effects.banner("ジャスト！", GOLD, "sub", 0.6)
+	end
+end
+
+-- パソコン：マウスの左ボタンで引く（画面のボタンの上で押したときは、ボタンのほうが動く）
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		startPull(false, input)
+	end
+end)
+-- スマホ・パソコン共通：画面のボタンを長押しして引く
+refs.shootButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		Ui.pop(refs.shootButton)
+		startPull(true, input)
+	end
+end)
+-- 引き始めた指（またはマウスのボタン）が離れたら撃つ。指がボタンの外にずれても離した時点で撃てる
+UserInputService.InputEnded:Connect(function(input)
+	if pulling and (input == pullInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
+		release()
+	end
+end)
+
+--[[
+	毎フレーム：目印を動かし、引いている間はゲージ・ねらいの点線・体の向きを更新する。
+]]
+RunService.RenderStepped:Connect(function()
+	local screen = aimScreenPoint()
+	local inset = GuiService:GetGuiInset()
+	refs.crosshair.Position = UDim2.fromOffset(screen.X - inset.X, screen.Y - inset.Y)
+
+	local now = os.clock()
+	if now < stunnedUntil then
+		refs.status.Text = "ゴムを直し中…"
+	elseif refs.status.Text == "ゴムを直し中…" then
+		refs.status.Text = ""
+	end
+	if now - comboShownAt > Config.ComboWindow then
+		refs.combo.Text = ""
+	end
+	if not pulling then
+		return
+	end
+
+	local ratio = Rules.pullRatio(now - pullStart)
+	refs.meterFill.Size = UDim2.fromScale(0.5, math.min(ratio, Config.SnapAt) / Config.SnapAt)
+	local just = Rules.isJust(ratio)
+	refs.meterFill.BackgroundColor3 = if ratio > 1 then DANGER elseif just then GOLD else Color3.fromRGB(70, 150, 255)
+	refs.meterStroke.Enabled = just
+	refs.justLabel.Visible = just
+	-- 引くほど高くなる「キリキリ」音
+	if now - lastTick > 0.12 then
+		lastTick = now
+		Sounds.play("pull", 0.7 + math.min(ratio, 1.3) * 0.6)
+	end
+	if Rules.isSnap(ratio) then
+		release() -- 引きすぎ。離さなくても切れる
+		return
+	end
+
+	-- 体をねらう方へ向け、弾の通り道を点線で見せる
+	local root = rootPart()
+	if root then
+		local aim = aimPoint()
+		local flat = Vector3.new(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
+		if flat.Magnitude > 0.5 then
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
+		end
+		local origin = Ballistics.muzzle(root, aim)
+		local velocity = Ballistics.launchVelocity(origin, aim, Rules.speedFactor(ratio))
+		local flight = math.max((aim - origin).Magnitude / math.max(velocity.Magnitude, 1), 0.2)
+		for i, dot in previewDots do
+			dot.Position = Ballistics.positionAt(origin, velocity, flight * i / PREVIEW_DOTS)
+			dot.Transparency = 0.15 + 0.5 * i / PREVIEW_DOTS
+			dot.Color = if just then GOLD else Color3.new(1, 1, 1)
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- 画面の数字を更新する
+---------------------------------------------------------------------------
+
+--[[
+	コインと、なかまの稼ぎを表示し直す。
+]]
+local function refreshStats()
+	refs.coins.Text = "コイン " .. Format.number(player:GetAttribute("Coins") or 0)
+	refs.cps.Text = "+" .. Format.number(player:GetAttribute("Cps") or 0) .. " / 秒"
+end
+
+--[[
+	強化パネル（ゴム・本体）を表示し直す。
+]]
+local function refreshUpgrade()
+	local coins = player:GetAttribute("Coins") or 0
+	local rubber = player:GetAttribute("Rubber") or 0
+	local frameIndex = player:GetAttribute("Frame") or 1
+	if rubber >= Config.RubberMax then
+		refs.rubberInfo.Text = string.format("ゴム Lv.%d（最大）\n威力 ×%.2f", rubber, 1 + Config.RubberStep * rubber)
+		refs.rubberBuy.Text = "最大"
+		refs.rubberBuy.AutoButtonColor = false
+	else
+		local cost = Rules.rubberCost(rubber)
+		refs.rubberInfo.Text = string.format("ゴム Lv.%d → %d\n威力 ×%.2f → ×%.2f\n%s コイン", rubber, rubber + 1, 1 + Config.RubberStep * rubber, 1 + Config.RubberStep * (rubber + 1), Format.number(cost))
+		refs.rubberBuy.Text = if coins >= cost then "買う" else "足りない"
+		refs.rubberBuy.AutoButtonColor = coins >= cost
+	end
+	local now = Config.Frames[frameIndex]
+	local nextFrame = Config.Frames[frameIndex + 1]
+	if nextFrame then
+		refs.frameInfo.Text = string.format("本体：%s → %s\nダメージ ×%d → ×%d\n%s コイン", now.name, nextFrame.name, now.multiplier, nextFrame.multiplier, Format.number(nextFrame.cost))
+		refs.frameBuy.Text = if coins >= nextFrame.cost then "買う" else "足りない"
+	else
+		refs.frameInfo.Text = string.format("本体：%s（最強）\nダメージ ×%d", now.name, now.multiplier)
+		refs.frameBuy.Text = "最強"
+	end
+end
+
+--[[
+	弾パネルを表示し直す。
+]]
+local function refreshAmmo()
+	local coins = player:GetAttribute("Coins") or 0
+	local tier = player:GetAttribute("Ammo") or 1
+	local ammo = Config.Ammo[tier]
+	refs.ammoNow.Text = string.format("今の弾：%s（威力 %s）", ammo.name, Format.number(ammo.power))
+	local nextAmmo = Config.Ammo[tier + 1]
+	if not nextAmmo then
+		refs.ammoInfo.Text = "いちばん強い弾を持っている！"
+		refs.ammoBuy.Text = "最強"
+		return
+	end
+	local lines = { string.format("次：%s（威力 %s）", nextAmmo.name, Format.number(nextAmmo.power)), Format.number(nextAmmo.cost) .. " コイン" }
+	local enough = coins >= nextAmmo.cost
+	if nextAmmo.craft then
+		local have = player:GetAttribute("Frag_" .. nextAmmo.craft.area) or 0
+		table.insert(lines, string.format("%s %d / %d", Config.Areas[nextAmmo.craft.area].fragment, have, nextAmmo.craft.count))
+		enough = enough and have >= nextAmmo.craft.count
+	end
+	refs.ammoInfo.Text = table.concat(lines, "\n")
+	refs.ammoBuy.Text = if enough then (if nextAmmo.craft then "作る" else "買う") else "足りない"
+end
+
+--[[
+	エリアパネルを表示し直す（開いているか・必要な弾・ボスを倒したか）。
+]]
+local function refreshAreas()
+	local unlocked = player:GetAttribute("Unlocked") or 1
+	for i, row in refs.areaRows do
+		local area = Config.Areas[i]
+		local need = Config.Ammo[area.ammo].name
+		local beaten = player:GetAttribute("Boss_" .. i) == true
+		if i <= unlocked then
+			row.info.Text = string.format("%d. %s\n必要な弾：%s%s", i, area.name, need, if beaten then "　ボス撃破済み" else "")
+			row.go.Text = "行く"
+			row.go.BackgroundColor3 = Color3.fromRGB(90, 150, 230)
+		else
+			row.info.Text = string.format("%d. ？？？\n前のエリアのボスを倒すと開く", i)
+			row.go.Text = "🔒"
+			row.go.BackgroundColor3 = Color3.fromRGB(160, 160, 160)
+		end
+	end
+end
+
+--[[
+	パネルを開く（同じタブをもう一度押したら閉じる）。
+	@param key パネルの名前
+]]
+local function openPanel(key: string)
+	openKey = if openKey == key then nil else key
+	for name, p in refs.panels do
+		p.Visible = name == openKey
+	end
+end
+
+for key, tab in refs.tabs do
+	tab.Activated:Connect(function()
+		Ui.pop(tab)
+		openPanel(key)
+	end)
+end
+
+--[[
+	買い物をサーバーに頼み、結果を知らせる。
+	@param kind 何を買うか
+	@param buttonRef 押したボタン
+]]
+local function buy(kind: string, buttonRef: TextButton)
+	Ui.pop(buttonRef)
+	local ok, message = Remotes.Buy:InvokeServer(kind)
+	if ok then
+		Sounds.play("buy")
+		Effects.floatText("UP!", GOLD, buttonRef)
+		Ui.toast(refs, message, Color3.fromRGB(80, 190, 110))
+	else
+		Ui.toast(refs, message)
+	end
+end
+refs.rubberBuy.Activated:Connect(function()
+	buy("rubber", refs.rubberBuy)
+end)
+refs.frameBuy.Activated:Connect(function()
+	buy("frame", refs.frameBuy)
+end)
+refs.ammoBuy.Activated:Connect(function()
+	buy("ammo", refs.ammoBuy)
+end)
+
+for i, row in refs.areaRows do
+	row.go.Activated:Connect(function()
+		Ui.pop(row.go)
+		local ok, message = Remotes.Teleport:InvokeServer(i)
+		if ok then
+			openPanel("area")
+			Sounds.play("area")
+			Effects.banner(string.format("エリア%d %s", i, message), Config.Areas[i].tint, "main", 1.2)
+		else
+			Ui.toast(refs, message)
+		end
+	end)
+end
+
+-- BGM のオン・オフ（効果音は鳴ったまま）
+local musicOn = true
+refs.musicToggle.Activated:Connect(function()
+	musicOn = not musicOn
+	Sounds.setMusicEnabled(musicOn)
+	refs.musicToggle.Text = if musicOn then "♪ ON" else "♪ OFF"
+	refs.musicToggle.BackgroundColor3 = if musicOn then Color3.fromRGB(60, 160, 230) else Color3.fromRGB(150, 150, 150)
+end)
+
+---------------------------------------------------------------------------
+-- サーバーからの知らせ
+---------------------------------------------------------------------------
+
+-- ほかの人が撃った弾も見えるようにする（自分の弾は手元ですでに飛ばしている）
+Remotes.ShotFired.OnClientEvent:Connect(function(userId: number, origin: Vector3, velocity: Vector3, ammoTier: number, gold: boolean)
+	if userId ~= player.UserId then
+		flyProjectile(origin, velocity, ammoTier, gold)
+	end
+end)
+
+Remotes.ShotResult.OnClientEvent:Connect(function(result: { [string]: any })
+	if result.kind == "snap" then
+		stunnedUntil = os.clock() + Config.SnapStun
+		Sounds.play("snap")
+		Effects.banner("バチン！ ゴムが切れた", DANGER, "sub", 0.9)
+		Effects.shake(0.6, 0.3)
+	elseif result.kind == "kakin" then
+		Sounds.play("kakin")
+		Effects.worldText(result.position, "カキン！", Color3.fromRGB(200, 200, 210), false)
+		if os.clock() - lastKakinToast > 4 then
+			lastKakinToast = os.clock()
+			Ui.toast(refs, string.format("弾が弱くて跳ね返された！ %sが必要（弾タブ）", result.need))
+		end
+	elseif result.kind == "hit" then
+		local amount = Format.number(math.max(1, math.floor(result.damage)))
+		if result.weak then
+			Sounds.play("weak")
+			Effects.worldText(result.position, "弱点! " .. amount, GOLD, true)
+			Effects.shake(0.35, 0.2)
+		else
+			Sounds.play("hit", 0.9 + math.random() * 0.3)
+			Effects.worldText(result.position, amount, Color3.new(1, 1, 1), false)
+		end
+	end
+end)
+
+Remotes.TargetBroken.OnClientEvent:Connect(function(info: { [string]: any })
+	Effects.debris(info.cframe, info.size, info.color, info.material, if info.boss then 4 else 3)
+	Effects.burstAt(info.cframe.Position, info.color, if info.boss then 140 else 40)
+	local root = rootPart()
+	local near = root ~= nil and (root.Position - info.cframe.Position).Magnitude < 180
+	if near then
+		Sounds.play("break", if info.boss then 0.7 else 0.9 + math.random() * 0.3)
+		Effects.shake(if info.boss then 1.2 else 0.25, if info.boss then 0.6 else 0.15)
+	end
+end)
+
+Remotes.Reward.OnClientEvent:Connect(function(info: { [string]: any })
+	Effects.floatText("+" .. Format.number(info.coins), GOLD, refs.coins)
+	if info.combo >= 2 then
+		refs.combo.Text = string.format("%dコンボ  %s", info.combo, info.rank)
+		comboShownAt = os.clock()
+		Ui.pop(refs.combo)
+	end
+	if info.nakama then
+		local n = info.nakama
+		local rarity = Config.Rarities[n.rarity]
+		Sounds.play("nakama")
+		Effects.banner(string.format("なかま「%s」！", n.name), rarity.color, "main", 1.1)
+		Ui.toast(refs, string.format("%s（%s）が秘密基地に来た！ +%s/秒", n.name, rarity.name, Format.number(n.cps)), rarity.color)
+		if n.rarity >= 3 or n.shiny then
+			Effects.beam(info.position, rarity.color)
+			Effects.confetti(50)
+			Effects.flash(rarity.color, 0.35)
+		end
+	end
+	if info.boss then
+		Sounds.play("boss")
+		Effects.banner(string.format("ボス「%s」撃破!!", info.bossName), GOLD, "main", 1.6)
+		Effects.confetti(90)
+		Effects.flash(Color3.new(1, 1, 1), 0.6)
+	end
+	if info.unlocked then
+		Sounds.play("area")
+		Effects.banner(string.format("エリア%d「%s」が開いた！", info.unlocked, info.unlockedName), Color3.fromRGB(120, 220, 255), "sub", 2)
+		Ui.toast(refs, "左下の「エリア」から行けるよ！", Color3.fromRGB(90, 150, 230))
+	end
+end)
+
+Remotes.NakamaUpdated.OnClientEvent:Connect(function(list: { any })
+	Ui.renderNakama(refs, list)
+	refs.nakamaTitle.Text = string.format("一緒に稼ぐ %d / %d　（なかま全部 %d）", #list, player:GetAttribute("BaseSlots") or Config.BaseSlots, player:GetAttribute("NakamaCount") or #list)
+end)
+
+Remotes.Notify.OnClientEvent:Connect(function(text: string)
+	Ui.toast(refs, text, Color3.fromRGB(90, 150, 230))
+end)
+
+for _, name in { "Coins", "Cps" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshStats)
+end
+for _, name in { "Coins", "Rubber", "Frame", "Ammo" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshUpgrade)
+	player:GetAttributeChangedSignal(name):Connect(refreshAmmo)
+end
+player:GetAttributeChangedSignal("Unlocked"):Connect(refreshAreas)
+for i in Config.Areas do
+	player:GetAttributeChangedSignal("Boss_" .. i):Connect(refreshAreas)
+	player:GetAttributeChangedSignal("Frag_" .. i):Connect(refreshAmmo)
+end
+
+-- 今いるエリアの名前を、立っている場所から求めて表示する
+task.spawn(function()
+	while true do
+		local root = rootPart()
+		if root then
+			local index = math.clamp(math.floor(root.Position.X / AREA_SPACING + 0.5) + 1, 1, #Config.Areas)
+			refs.areaName.Text = Config.Areas[index].name
+		end
+		task.wait(0.5)
+	end
+end)
+
+Effects.pulse(refs.shootButton, 0.04)
+refreshStats()
+refreshUpgrade()
+refreshAmmo()
+refreshAreas()
+Sounds.preload()
+Sounds.startMusic()
+SoundTester.init() -- Studio のときだけ「音テスト」ボタンを出す
+Ui.toast(refs, "光る点をねらって、長押しで引いて、黄色いところで離そう！")
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="33">
+        <Properties>
+          <string name="Name">SoundTester</string>
+          <string name="Source"><![CDATA[--!strict
+-- 音テスト用のパネル。Roblox Studio で遊んでいるときだけ出る（公開したゲームでは出ない）。
+-- 遊んで条件を満たさないと鳴らない音（ボス撃破・なかまなど）も、ボタン1つで確認できるようにするためのもの。
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+
+local SoundTester = {}
+
+-- ボタンの並び：表示名と、鳴らし方
+local ENTRIES: { { label: string, sfx: string?, mood: string? } } = {
+	{ label = "引く", sfx = "pull" },
+	{ label = "撃つ", sfx = "shoot" },
+	{ label = "ジャスト", sfx = "just" },
+	{ label = "ゴムが切れる", sfx = "snap" },
+	{ label = "当たる", sfx = "hit" },
+	{ label = "弱点", sfx = "weak" },
+	{ label = "カキン", sfx = "kakin" },
+	{ label = "壊れる", sfx = "break" },
+	{ label = "なかま", sfx = "nakama" },
+	{ label = "エリア", sfx = "area" },
+	{ label = "ボス撃破", sfx = "boss" },
+	{ label = "買い物", sfx = "buy" },
+	{ label = "BGM ふだん", mood = "lobby" },
+	{ label = "BGM ボス", mood = "boss" },
+}
+
+--[[
+	音テストのボタンとパネルを作る。Studio 以外では何もしない。
+]]
+function SoundTester.init()
+	if not RunService:IsStudio() then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SoundTester"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 20
+
+	-- 右上の「音テスト」ボタン（押すとパネルが開く）
+	local toggle = Instance.new("TextButton")
+	toggle.Name = "Toggle"
+	toggle.AnchorPoint = Vector2.new(1, 0)
+	toggle.Position = UDim2.new(1, -8, 0, 8)
+	toggle.Size = UDim2.fromOffset(110, 36)
+	toggle.Text = "🔊 音テスト"
+	toggle.TextScaled = true
+	toggle.Font = Enum.Font.GothamBold
+	toggle.TextColor3 = Color3.new(1, 1, 1)
+	toggle.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+	toggle.Parent = gui
+	Instance.new("UICorner").Parent = toggle
+
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.AnchorPoint = Vector2.new(1, 0)
+	panel.Position = UDim2.new(1, -8, 0, 50)
+	panel.Size = UDim2.fromOffset(170, 34 * #ENTRIES + 8)
+	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+	panel.BackgroundTransparency = 0.15
+	panel.Visible = false
+	panel.Parent = gui
+	Instance.new("UICorner").Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = panel
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.Parent = panel
+
+	for i, entry in ENTRIES do
+		local b = Instance.new("TextButton")
+		b.LayoutOrder = i
+		b.Size = UDim2.fromOffset(160, 30)
+		b.Text = entry.label
+		b.TextScaled = true
+		b.Font = Enum.Font.GothamBold
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.BackgroundColor3 = if entry.mood then Color3.fromRGB(60, 160, 230) else Color3.fromRGB(255, 150, 60)
+		b.Parent = panel
+		Instance.new("UICorner").Parent = b
+		b.Activated:Connect(function()
+			if entry.sfx then
+				Sounds.play(entry.sfx)
+			elseif entry.mood then
+				Sounds.setMood(entry.mood)
+			end
+		end)
+	end
+
+	toggle.Activated:Connect(function()
+		panel.Visible = not panel.Visible
+	end)
+
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+return SoundTester
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="34">
+        <Properties>
+          <string name="Name">Sounds</string>
+          <string name="Source"><![CDATA[--!strict
+-- 効果音とBGMを鳴らすモジュール。
+-- いまは Roblox に最初から入っている音を仮に使っている。
+-- Creator Store（クリエイターストア）で好きな音を選び、"rbxassetid://数字" の形で SOUND_IDS を書き換えると差し替わる。
+-- 音が見つからないときは、鳴らないだけでゲームは止まらない。
+
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local ContentProvider = game:GetService("ContentProvider")
+
+local Sounds = {}
+
+-- 音の名前 → 音のID と、音量・高さ
+local SOUND_IDS: { [string]: { id: string, volume: number, pitch: number } } = {
+	pull = { id = "rbxasset://sounds/clickfast.wav", volume = 0.35, pitch = 1.2 }, -- ゴムを引いている間（だんだん高くなる）
+	shoot = { id = "rbxassetid://12222084", volume = 0.7, pitch = 1.3 }, -- 撃った
+	just = { id = "rbxassetid://114672007947933", volume = 0.8, pitch = 1 }, -- ジャスト！
+	snap = { id = "rbxassetid://112797079504478", volume = 0.7, pitch = 1.6 }, -- ゴムが切れた
+	hit = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.7, pitch = 1.3 }, -- 当たった
+	kakin = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.7, pitch = 2 }, -- 弾が弱くて跳ね返された
+	weak = { id = "rbxassetid://132673746791429", volume = 0.8, pitch = 1.2 }, -- 弱点に当たった
+	["break"] = { id = "rbxassetid://112797079504478", volume = 0.8, pitch = 1 }, -- 壊れた
+	nakama = { id = "rbxassetid://127039883737564", volume = 0.8, pitch = 1 }, -- なかまが出た
+	area = { id = "rbxassetid://3269957051", volume = 0.8, pitch = 1 }, -- 新しいエリアが開いた・移動した
+	boss = { id = "rbxassetid://132381858621446", volume = 0.9, pitch = 1 }, -- ボスを倒した
+	buy = { id = "rbxassetid://80977935658780", volume = 0.8, pitch = 1 }, -- 買い物
+}
+
+-- BGM。場面ごとに曲を切り替える。ツールボックスで選んだ曲のIDを "rbxassetid://数字" で入れる。
+-- 空のままの場面は、ふだんの曲（lobby）を代わりに使う。lobby も空なら BGM は流れない。
+local MUSIC: { [string]: { id: string, volume: number } } = {
+	-- 専用の曲が決まるまでは、ソーダロケットと同じ曲を使う
+	lobby = { id = "rbxassetid://108685706888726", volume = 0.3 }, -- ふだん
+	boss = { id = "", volume = 0.55 }, -- ボスの近くで戦っているとき
+}
+
+-- BGM の場面が切り替わるときのフェードの秒数
+local FADE_SECONDS = 0.8
+
+local cache: { [string]: Sound } = {}
+
+--[[
+	音の名前から Sound を用意する（1回作ったら使い回す）。
+	@param name 音の名前
+	@return Sound。IDが空なら nil
+]]
+local function get(name: string): Sound?
+	local info = SOUND_IDS[name]
+	if not info or info.id == "" then
+		return nil
+	end
+	local sound = cache[name]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = name
+		sound.SoundId = info.id
+		sound.Volume = info.volume
+		sound.PlaybackSpeed = info.pitch
+		sound.Parent = SoundService
+		cache[name] = sound
+	end
+	return sound
+end
+
+--[[
+	効果音を1回鳴らす。同じ音が重なっても途切れないよう、複製して鳴らす。
+	@param name 音の名前
+	@param pitch 音の高さの倍率（省略すると設定どおり）。ゲージがたまるほど高くする、などに使う
+]]
+function Sounds.play(name: string, pitch: number?)
+	local sound = get(name)
+	if not sound then
+		return
+	end
+	local copy = sound:Clone()
+	if pitch then
+		copy.PlaybackSpeed = sound.PlaybackSpeed * pitch
+	end
+	copy.Parent = SoundService
+	copy:Play()
+	copy.Ended:Once(function()
+		copy:Destroy()
+	end)
+	task.delay(10, function()
+		if copy.Parent then
+			copy:Destroy()
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- BGM
+---------------------------------------------------------------------------
+
+-- BGM をまとめる SoundGroup。オン・オフはこの音量で切り替える
+local musicGroup = Instance.new("SoundGroup")
+musicGroup.Name = "Music"
+musicGroup.Volume = 1
+musicGroup.Parent = SoundService
+
+local tracks: { [string]: Sound } = {} -- 曲ID → Sound（同じ曲は1つだけ作る）
+local currentMood = ""
+local currentTrack: Sound? = nil
+
+--[[
+	場面の名前から、実際に流す曲の設定を決める。空の場面は lobby で代用する。
+	@param mood 場面の名前（lobby / boss）
+	@return 曲の設定。流せる曲がなければ nil
+]]
+local function resolveMusic(mood: string): { id: string, volume: number }?
+	local info = MUSIC[mood]
+	if info and info.id ~= "" then
+		return info
+	end
+	local lobby = MUSIC.lobby
+	if lobby.id ~= "" then
+		-- 代用するときは、ボス戦だけ少し音を大きくして盛り上げる
+		return { id = lobby.id, volume = if info then info.volume else lobby.volume }
+	end
+	return nil
+end
+
+--[[
+	曲IDから、ループ再生用の Sound を用意する（1回作ったら使い回す）。
+	@param id 曲のID
+	@return Sound
+]]
+local function trackFor(id: string): Sound
+	local sound = tracks[id]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = "Bgm"
+		sound.SoundId = id
+		sound.Looped = true
+		sound.Volume = 0
+		sound.SoundGroup = musicGroup
+		sound.Parent = SoundService
+		tracks[id] = sound
+	end
+	return sound
+end
+
+--[[
+	BGM の場面を切り替える。前の曲はフェードアウト、次の曲はフェードインする。
+	同じ曲のまま場面だけ変わったときは、音量だけを動かす（曲は頭に戻らない）。
+	@param mood 場面の名前（lobby / boss）
+]]
+function Sounds.setMood(mood: string)
+	if mood == currentMood then
+		return
+	end
+	currentMood = mood
+	local info = resolveMusic(mood)
+	local nextTrack = if info then trackFor(info.id) else nil
+	local fade = TweenInfo.new(FADE_SECONDS, Enum.EasingStyle.Sine)
+
+	if currentTrack and currentTrack ~= nextTrack then
+		local old = currentTrack
+		local tween = TweenService:Create(old, fade, { Volume = 0 })
+		tween.Completed:Once(function()
+			-- フェード中にまたこの曲へ戻ってきたときは止めない
+			if old ~= currentTrack then
+				old:Pause()
+			end
+		end)
+		tween:Play()
+	end
+	if nextTrack and info then
+		if nextTrack ~= currentTrack then
+			if mood == "boss" then
+				-- ボス戦の曲は毎回頭から（いちばん盛り上がるところを聞かせる）
+				nextTrack.TimePosition = 0
+			end
+			if not nextTrack.IsPlaying then
+				nextTrack:Resume()
+				if not nextTrack.IsPlaying then
+					nextTrack:Play()
+				end
+			end
+		end
+		-- 速くなっていた曲も、ここで元の速さに戻す
+		TweenService:Create(nextTrack, fade, { Volume = info.volume, PlaybackSpeed = 1 }):Play()
+	end
+	currentTrack = nextTrack
+end
+
+--[[
+	BGM のオン・オフを切り替える。効果音はそのまま鳴る。
+	@param on true で流す
+]]
+function Sounds.setMusicEnabled(on: boolean)
+	TweenService:Create(musicGroup, TweenInfo.new(0.3), { Volume = if on then 1 else 0 }):Play()
+end
+
+--[[
+	BGM を流し始める（広場の曲から）。曲IDが全部空なら何もしない。
+]]
+function Sounds.startMusic()
+	Sounds.setMood("lobby")
+end
+
+--[[
+	効果音と BGM を全部先に読み込んでおく（最初の1回目から遅れずに鳴らすため）。
+	読み込めなかった音は、出力（Output）に「[効果音] 読み込めない」と赤字で出す。
+	IDの間違いや、作者の設定でこのゲームでは使えない音を見つけるのに使う。
+]]
+function Sounds.preload()
+	task.spawn(function()
+		local list: { Instance } = {}
+		local names: { [string]: string } = {}
+		for name, info in SOUND_IDS do
+			local sound = get(name)
+			if sound then
+				table.insert(list, sound)
+				names[info.id] = name
+			end
+		end
+		for name, info in MUSIC do
+			if info.id ~= "" then
+				table.insert(list, trackFor(info.id))
+				names[info.id] = "BGM " .. name
+			end
+		end
+		local failed = 0
+		ContentProvider:PreloadAsync(list, function(assetId: string, status: Enum.AssetFetchStatus)
+			if status ~= Enum.AssetFetchStatus.Success then
+				failed += 1
+				warn(string.format("[効果音] 読み込めない: %s (%s) %s", names[assetId] or "?", assetId, tostring(status)))
+			end
+		end)
+		print(string.format("[効果音] 読み込みチェック完了：%d個中 %d個が読み込めませんでした", #list, failed))
+	end)
+end
+
+return Sounds
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="35">
+        <Properties>
+          <string name="Name">Ui</string>
+          <string name="Source"><![CDATA[--!strict
+-- 画面（ScreenGui）をコードで組み立てるモジュール。
+-- ボタンの位置や色を変えたいときはここだけを直す。見た目の部品は小さな関数にまとめて使い回す。
+-- 中身の数字（コイン・値段など）は Main.client が書き込む。
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Format = require(Shared:WaitForChild("Format"))
+
+local Ui = {}
+
+local FONT = Enum.Font.FredokaOne
+local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Color3.fromRGB(40, 40, 70)
+local RED = Color3.fromRGB(235, 80, 80)
+local PANEL = Color3.fromRGB(255, 250, 240)
+
+--[[
+	角丸の枠を付ける。
+	@param parent 付ける先
+	@param radius 角の丸さ（ピクセル）
+]]
+local function round(parent: GuiObject, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+--[[
+	文字のラベルを作る。
+	@param props 設定するプロパティ
+	@return TextLabel
+]]
+local function label(props: { [string]: any }): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextColor3 = INK
+	l.TextScaled = true
+	for key, value in props do
+		(l :: any)[key] = value
+	end
+	return l
+end
+
+--[[
+	ボタンを作る。
+	@param props 設定するプロパティ
+	@return TextButton
+]]
+local function button(props: { [string]: any }): TextButton
+	local b = Instance.new("TextButton")
+	b.Font = FONT
+	b.TextColor3 = WHITE
+	b.TextScaled = true
+	b.AutoButtonColor = true
+	b.BackgroundColor3 = RED
+	for key, value in props do
+		(b :: any)[key] = value
+	end
+	round(b, 12)
+	return b
+end
+
+--[[
+	クリーム色の角丸パネルを作る。
+	@param props 設定するプロパティ
+	@return Frame
+]]
+local function panel(props: { [string]: any }): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundColor3 = PANEL
+	f.BackgroundTransparency = 0.05
+	for key, value in props do
+		(f :: any)[key] = value
+	end
+	round(f, 14)
+	return f
+end
+
+--[[
+	強化・弾のパネルの1行（説明と、買うボタン）。
+	@param parent パネル
+	@param y 上からの位置
+	@return 説明のラベル、買うボタン
+]]
+local function shopRow(parent: Frame, y: number): (TextLabel, TextButton)
+	local row = panel({ Position = UDim2.fromOffset(10, y), Size = UDim2.new(1, -20, 0, 96), BackgroundColor3 = WHITE, Parent = parent })
+	local info = label({ Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -120, 1, -12), TextScaled = false, TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "", Parent = row })
+	local buy = button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(100, 56), BackgroundColor3 = Color3.fromRGB(80, 190, 110), Text = "買う", Parent = row })
+	return info, buy
+end
+
+export type AreaRow = { info: TextLabel, go: TextButton }
+
+export type Refs = {
+	gui: ScreenGui,
+	coins: TextLabel,
+	cps: TextLabel,
+	areaName: TextLabel,
+	crosshair: Frame,
+	shootButton: TextButton,
+	meter: Frame,
+	meterFill: Frame,
+	meterStroke: UIStroke,
+	justLabel: TextLabel,
+	combo: TextLabel,
+	status: TextLabel,
+	musicToggle: TextButton,
+	tabs: { [string]: TextButton },
+	panels: { [string]: Frame },
+	rubberInfo: TextLabel,
+	rubberBuy: TextButton,
+	frameInfo: TextLabel,
+	frameBuy: TextButton,
+	ammoNow: TextLabel,
+	ammoInfo: TextLabel,
+	ammoBuy: TextButton,
+	areaRows: { AreaRow },
+	nakamaTitle: TextLabel,
+	nakamaList: ScrollingFrame,
+	toastHolder: Frame,
+}
+
+--[[
+	画面全体を組み立てる。最初に1回だけ呼ぶ。
+	@return 画面の部品への参照
+]]
+function Ui.build(): Refs
+	local player = Players.LocalPlayer
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "GomupachiUi"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	-- 画面の大きさに合わせて全体を拡大縮小する（小さい画面でも重ならないように）
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local camera = workspace.CurrentCamera
+	local function rescale()
+		scale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.4, 1.2)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	rescale()
+
+	-- 上：コインと、なかまの稼ぎと、今いるエリア
+	local top = panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(420, 70), Parent = gui })
+	local coins = label({ Position = UDim2.fromOffset(14, 4), Size = UDim2.fromOffset(240, 36), Text = "コイン 0", TextXAlignment = Enum.TextXAlignment.Left, Parent = top })
+	local cps = label({ Position = UDim2.fromOffset(14, 40), Size = UDim2.fromOffset(240, 24), Text = "+0 / 秒", TextColor3 = Color3.fromRGB(70, 160, 80), TextXAlignment = Enum.TextXAlignment.Left, Parent = top })
+	local areaName = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10), Size = UDim2.fromOffset(150, 50), Text = "", TextColor3 = RED, TextXAlignment = Enum.TextXAlignment.Right, Parent = top })
+
+	-- ねらいの目印（パソコンはマウスの位置、スマホは画面の真ん中）
+	local crosshair = Instance.new("Frame")
+	crosshair.Name = "Crosshair"
+	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+	crosshair.Size = UDim2.fromOffset(34, 34)
+	crosshair.BackgroundTransparency = 1
+	crosshair.Position = UDim2.fromScale(0.5, 0.45)
+	crosshair.Parent = gui
+	local ring = Instance.new("UIStroke")
+	ring.Thickness = 3
+	ring.Color = WHITE
+	ring.Parent = crosshair
+	round(crosshair, 17)
+	local dot = Instance.new("Frame")
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(6, 6)
+	dot.BackgroundColor3 = RED
+	dot.Parent = crosshair
+	round(dot, 3)
+
+	-- 下：引くボタン（文字は1行・固定の大きさ。UIScale で一緒に縮む）
+	local shootButton = button({ Name = "ShootButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(230, 90), Text = "長押しで引く！", Parent = gui })
+	shootButton.TextScaled = false
+	shootButton.TextWrapped = false
+	shootButton.TextSize = 30
+
+	-- ゲージ（下から上へ伸びる）。上の赤いところまで引くとゴムが切れる
+	local meter = panel({ Name = "Meter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 130, 1, -24), Size = UDim2.fromOffset(30, 170), BackgroundColor3 = Color3.fromRGB(230, 230, 235), Parent = gui })
+	local function zone(from: number, to: number, color: Color3, name: string)
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = 0.25
+		f.AnchorPoint = Vector2.new(0, 1)
+		f.Position = UDim2.fromScale(0, 1 - from / Config.SnapAt)
+		f.Size = UDim2.fromScale(1, (to - from) / Config.SnapAt)
+		f.Parent = meter
+	end
+	zone(Config.JustMin, Config.JustMax, Color3.fromRGB(255, 210, 60), "Just")
+	zone(1, Config.SnapAt, Color3.fromRGB(240, 80, 80), "Danger")
+	local meterFill = Instance.new("Frame")
+	meterFill.Name = "Fill"
+	meterFill.AnchorPoint = Vector2.new(0, 1)
+	meterFill.Position = UDim2.fromScale(0.25, 1)
+	meterFill.Size = UDim2.fromScale(0.5, 0)
+	meterFill.BackgroundColor3 = Color3.fromRGB(70, 150, 255)
+	meterFill.BorderSizePixel = 0
+	meterFill.Parent = meter
+	local meterStroke = Instance.new("UIStroke")
+	meterStroke.Thickness = 4
+	meterStroke.Color = Color3.fromRGB(255, 210, 60)
+	meterStroke.Enabled = false
+	meterStroke.Parent = meter
+	local justLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 6, 1 - (Config.JustMin + Config.JustMax) / 2 / Config.SnapAt, 0), Size = UDim2.fromOffset(90, 30), Text = "今だ!", TextColor3 = Color3.fromRGB(255, 200, 40), TextStrokeTransparency = 0.2, Visible = false, Parent = meter })
+
+	-- 右：コンボ
+	local combo = label({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0.4, 0), Size = UDim2.fromOffset(220, 60), Text = "", TextColor3 = Color3.fromRGB(255, 200, 40), TextStrokeTransparency = 0.1, TextXAlignment = Enum.TextXAlignment.Right, Parent = gui })
+
+	-- 下の少し上：状態（ゴムを直し中など）
+	local status = label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -122), Size = UDim2.fromOffset(460, 26), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = gui })
+
+	-- 左下：タブ（上から ♪・強化・弾・エリア・なかま）
+	local tabs: { [string]: TextButton } = {}
+	local tabDefs = {
+		{ key = "nakama", text = "なかま", color = Color3.fromRGB(80, 190, 110) },
+		{ key = "area", text = "エリア", color = Color3.fromRGB(90, 150, 230) },
+		{ key = "ammo", text = "弾", color = Color3.fromRGB(170, 110, 230) },
+		{ key = "upgrade", text = "強化", color = Color3.fromRGB(255, 150, 60) },
+	}
+	for i, def in tabDefs do
+		tabs[def.key] = button({ Name = "Tab_" .. def.key, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -24 - (i - 1) * 52), Size = UDim2.fromOffset(94, 44), Text = def.text, BackgroundColor3 = def.color, Parent = gui })
+	end
+	local musicToggle = button({ Name = "MusicToggle", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -24 - #tabDefs * 52), Size = UDim2.fromOffset(94, 44), Text = "♪ ON", BackgroundColor3 = Color3.fromRGB(60, 160, 230), Parent = gui })
+
+	-- パネル（タブを押すと開く。同時に開くのは1つだけ）
+	local panels: { [string]: Frame } = {}
+	local function makePanel(key: string, title: string): Frame
+		local p = panel({ Name = "Panel_" .. key, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 110, 1, -24), Size = UDim2.fromOffset(330, 420), Visible = false, Parent = gui })
+		label({ Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 32), Text = title, Parent = p })
+		panels[key] = p
+		return p
+	end
+
+	local upgrade = makePanel("upgrade", "強化")
+	local rubberInfo, rubberBuy = shopRow(upgrade, 48)
+	local frameInfo, frameBuy = shopRow(upgrade, 152)
+	label({ Position = UDim2.fromOffset(12, 260), Size = UDim2.new(1, -24, 0, 150), TextScaled = false, TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(110, 110, 130), Text = "ゴム：引く力が強くなって、ダメージが増える。\n本体：ダメージが2倍になり、連射も少し速くなる。\n\n弱点（光る点）に当てると3倍、黄色いところで離すと「ジャスト！」で1.3倍。", Parent = upgrade })
+
+	local ammoPanel = makePanel("ammo", "弾")
+	local ammoNow = label({ Position = UDim2.fromOffset(12, 44), Size = UDim2.new(1, -24, 0, 30), Text = "", TextColor3 = Color3.fromRGB(120, 80, 200), Parent = ammoPanel })
+	local ammoInfo, ammoBuy = shopRow(ammoPanel, 80)
+	label({ Position = UDim2.fromOffset(12, 186), Size = UDim2.new(1, -24, 0, 220), TextScaled = false, TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(110, 110, 130), Text = "弾が弱いと、硬い相手には「カキン！」と跳ね返される。\n次のエリアに進むには、強い弾が必要。\n\nエリア5からの弾は、駄菓子屋では売っていない。前のエリアで壊したものの欠片を集めて作る！", Parent = ammoPanel })
+
+	local areaPanel = makePanel("area", "エリア")
+	local areaScroll = Instance.new("ScrollingFrame")
+	areaScroll.Position = UDim2.fromOffset(8, 44)
+	areaScroll.Size = UDim2.new(1, -16, 1, -52)
+	areaScroll.BackgroundTransparency = 1
+	areaScroll.BorderSizePixel = 0
+	areaScroll.ScrollBarThickness = 6
+	areaScroll.CanvasSize = UDim2.fromOffset(0, #Config.Areas * 70)
+	areaScroll.Parent = areaPanel
+	local areaRows: { AreaRow } = {}
+	for i, area in Config.Areas do
+		local row = panel({ Position = UDim2.fromOffset(2, (i - 1) * 70), Size = UDim2.new(1, -12, 0, 64), BackgroundColor3 = WHITE, Parent = areaScroll })
+		local info = label({ Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -100, 1, -8), TextScaled = false, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = string.format("%d. %s", i, area.name), Parent = row })
+		local go = button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(80, 44), Text = "行く", BackgroundColor3 = Color3.fromRGB(90, 150, 230), Parent = row })
+		areaRows[i] = { info = info, go = go }
+	end
+
+	local nakamaPanel = makePanel("nakama", "秘密基地のなかま")
+	local nakamaTitle = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 24), TextColor3 = Color3.fromRGB(70, 160, 80), Text = "", Parent = nakamaPanel })
+	local nakamaList = Instance.new("ScrollingFrame")
+	nakamaList.Position = UDim2.fromOffset(8, 72)
+	nakamaList.Size = UDim2.new(1, -16, 1, -80)
+	nakamaList.BackgroundTransparency = 1
+	nakamaList.BorderSizePixel = 0
+	nakamaList.ScrollBarThickness = 6
+	nakamaList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	nakamaList.CanvasSize = UDim2.new()
+	nakamaList.Parent = nakamaPanel
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.Padding = UDim.new(0, 6)
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Parent = nakamaList
+
+	-- お知らせ（下から順に積む）
+	local toastHolder = Instance.new("Frame")
+	toastHolder.Name = "Toasts"
+	toastHolder.BackgroundTransparency = 1
+	toastHolder.AnchorPoint = Vector2.new(0.5, 1)
+	toastHolder.Position = UDim2.new(0.5, 0, 1, -160)
+	toastHolder.Size = UDim2.fromOffset(520, 200)
+	toastHolder.Parent = gui
+	local toastLayout = Instance.new("UIListLayout")
+	toastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	toastLayout.Padding = UDim.new(0, 6)
+	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	toastLayout.Parent = toastHolder
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	return {
+		gui = gui,
+		coins = coins,
+		cps = cps,
+		areaName = areaName,
+		crosshair = crosshair,
+		shootButton = shootButton,
+		meter = meter,
+		meterFill = meterFill,
+		meterStroke = meterStroke,
+		justLabel = justLabel,
+		combo = combo,
+		status = status,
+		musicToggle = musicToggle,
+		tabs = tabs,
+		panels = panels,
+		rubberInfo = rubberInfo,
+		rubberBuy = rubberBuy,
+		frameInfo = frameInfo,
+		frameBuy = frameBuy,
+		ammoNow = ammoNow,
+		ammoInfo = ammoInfo,
+		ammoBuy = ammoBuy,
+		areaRows = areaRows,
+		nakamaTitle = nakamaTitle,
+		nakamaList = nakamaList,
+		toastHolder = toastHolder,
+	}
+end
+
+local toastCount = 0
+
+--[[
+	画面の下に短いお知らせを出し、数秒で消す。
+	@param refs Ui.build の戻り値
+	@param text 表示する文字
+	@param color 背景の色（省略すると赤）
+]]
+function Ui.toast(refs: Refs, text: string, color: Color3?)
+	toastCount += 1
+	local t = panel({ Name = "Toast", LayoutOrder = toastCount, Size = UDim2.fromOffset(500, 40), BackgroundColor3 = color or RED, Parent = refs.toastHolder })
+	label({ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), Text = text, TextColor3 = WHITE, Parent = t })
+	task.delay(3, function()
+		local fade = TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
+		fade:Play()
+		fade.Completed:Wait()
+		t:Destroy()
+	end)
+end
+
+--[[
+	なかまの一覧を描き直す。
+	@param refs Ui.build の戻り値
+	@param list サーバーから届いたなかま（強い順）
+]]
+function Ui.renderNakama(refs: Refs, list: { any })
+	for _, child in refs.nakamaList:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	for i, n in list do
+		local rarity = Config.Rarities[n.rarity] or Config.Rarities[1]
+		local row = panel({ LayoutOrder = i, Size = UDim2.new(1, -10, 0, 44), BackgroundColor3 = WHITE, Parent = refs.nakamaList })
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2
+		stroke.Color = rarity.color
+		stroke.Parent = row
+		label({ Position = UDim2.fromOffset(10, 4), Size = UDim2.new(0.6, -10, 1, -8), Text = n.name, TextColor3 = if n.shiny then Color3.fromRGB(230, 170, 20) else INK, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.new(0.4, -10, 1, -8), Text = string.format("%s +%s/秒", rarity.name, Format.number(n.cps)), TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
+	end
+end
+
+-- pop する前の本来の大きさ。連打で縮んだまま戻らないよう、最初の大きさを覚えておく
+local popBaseSizes: { [GuiObject]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+
+--[[
+	ボタンを押したときに、ぷにっと縮んで戻るアニメーション。
+	@param target 動かす部品
+]]
+function Ui.pop(target: GuiObject)
+	local size = popBaseSizes[target] or target.Size
+	popBaseSizes[target] = size
+	local small = UDim2.new(size.X.Scale * 0.9, size.X.Offset * 0.9, size.Y.Scale * 0.9, size.Y.Offset * 0.9)
+	target.Size = small
+	TweenService:Create(target, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = size }):Play()
+end
+
+return Ui
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>
