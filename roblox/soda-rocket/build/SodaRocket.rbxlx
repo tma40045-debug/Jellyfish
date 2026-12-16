@@ -4781,8 +4781,11 @@ function Ui.build(): Refs
 
 	-- 下中央：ふるボタンとゲージ
 	local shakeButton = button({ Name = "ShakeButton", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(220, 90), Text = "長押しでふる！", Parent = gui })
-	-- 文字は折り返さず、1行のまま大きさを自動で合わせる（2行に割れると読みにくいため）
+	-- 文字は1行・固定の大きさにする（自動縮小だと2行に割れたり、1行指定で消えたりするため）。
+	-- 画面全体の UIScale で一緒に拡大縮小されるので、小さい画面でもはみ出さない
+	shakeButton.TextScaled = false
 	shakeButton.TextWrapped = false
+	shakeButton.TextSize = 30
 	local meter = panel({ Name = "Meter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 126, 1, -24), Size = UDim2.fromOffset(36, 200), BackgroundColor3 = Color3.fromRGB(220, 235, 250), ClipsDescendants = true, Parent = gui })
 	drawMeterZones(meter)
 	-- 黄色いゾーンに入ったときに光らせる枠（ふだんは見えない）
