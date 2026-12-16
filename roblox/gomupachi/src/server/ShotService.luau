@@ -134,7 +134,7 @@ local function onShoot(player: Player, aim: any, clientHeld: any)
 		local damage, just = Rules.shotDamage(data, target.area, ratio, weak)
 		if damage <= 0 then
 			local need = Config.Ammo[Config.Areas[target.area].ammo]
-			Remotes.ShotResult:FireClient(player, { kind = "kakin", position = hit.Position, need = need.name })
+			Remotes.ShotResult:FireClient(player, { kind = "kakin", position = hit.Position, need = need.name, boss = target.boss })
 			return
 		end
 		-- はじめのうちは大きなダメージ（最初の豆腐が一撃で壊れる）
@@ -153,6 +153,7 @@ local function onShoot(player: Player, aim: any, clientHeld: any)
 			weak = weak,
 			just = just,
 			broke = broke,
+			boss = target.boss,
 		})
 	end)
 end

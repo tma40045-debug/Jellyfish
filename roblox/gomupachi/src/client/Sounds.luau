@@ -29,9 +29,8 @@ local SOUND_IDS: { [string]: { id: string, volume: number, pitch: number } } = {
 -- BGM。場面ごとに曲を切り替える。ツールボックスで選んだ曲のIDを "rbxassetid://数字" で入れる。
 -- 空のままの場面は、ふだんの曲（lobby）を代わりに使う。lobby も空なら BGM は流れない。
 local MUSIC: { [string]: { id: string, volume: number } } = {
-	-- 専用の曲が決まるまでは、ソーダロケットと同じ曲を使う
-	lobby = { id = "rbxassetid://108685706888726", volume = 0.3 }, -- ふだん
-	boss = { id = "", volume = 0.55 }, -- ボスの近くで戦っているとき
+	lobby = { id = "rbxassetid://1837768745", volume = 0.35 }, -- ふだん
+	boss = { id = "rbxassetid://129915709941550", volume = 0.55 }, -- ボスの近くで戦っているとき
 }
 
 -- BGM の場面が切り替わるときのフェードの秒数

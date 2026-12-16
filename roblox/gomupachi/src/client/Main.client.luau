@@ -59,6 +59,8 @@ local lastTick = 0
 local comboShownAt = 0
 local lastKakinToast = 0
 local openKey: string? = nil
+local lastBossHit = -100 -- 最後にボスへ弾を当てた時刻（ボス戦の曲に切り替えるため）
+local BOSS_MUSIC_SECONDS = 8 -- ボスに当ててから、この秒数はボス戦の曲を流す
 
 ---------------------------------------------------------------------------
 -- 見た目だけの入れ物（ねらいの点線・自分の弾）
@@ -592,6 +594,9 @@ Remotes.ShotFired.OnClientEvent:Connect(function(userId: number, origin: Vector3
 end)
 
 Remotes.ShotResult.OnClientEvent:Connect(function(result: { [string]: any })
+	if result.boss then
+		lastBossHit = os.clock()
+	end
 	if result.kind == "snap" then
 		stunnedUntil = os.clock() + Config.SnapStun
 		Sounds.play("snap")
@@ -659,6 +664,7 @@ Remotes.Reward.OnClientEvent:Connect(function(info: { [string]: any })
 		end
 	end
 	if info.boss then
+		lastBossHit = -100 -- 倒したら、ふだんの曲に戻す
 		Sounds.play("boss")
 		Effects.banner(string.format("ボス「%s」撃破!!", info.bossName), GOLD, "main", 1.6)
 		Effects.confetti(90)
@@ -721,6 +727,8 @@ task.spawn(function()
 			local index = math.clamp(math.floor(root.Position.X / AREA_SPACING + 0.5) + 1, 1, #Config.Areas)
 			refs.areaName.Text = Config.Areas[index].name
 		end
+		-- ボスと戦っている間だけ、ボス戦の曲にする
+		Sounds.setMood(if os.clock() - lastBossHit < BOSS_MUSIC_SECONDS then "boss" else "lobby")
 		task.wait(0.5)
 	end
 end)
