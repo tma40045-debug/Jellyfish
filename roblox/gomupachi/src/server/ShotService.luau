@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local PlayerData = require(script.Parent.PlayerData)
+local Daily = require(script.Parent.Daily)
 local TargetService = require(script.Parent.TargetService)
 local Followers = require(script.Parent.Followers)
 local Remotes = ReplicatedStorage.Remotes
@@ -135,6 +136,14 @@ local function onShoot(player: Player, aim: any, clientHeld: any)
 			local need = Config.Ammo[Config.Areas[target.area].ammo]
 			Remotes.ShotResult:FireClient(player, { kind = "kakin", position = hit.Position, need = need.name })
 			return
+		end
+		-- はじめのうちは大きなダメージ（最初の豆腐が一撃で壊れる）
+		damage *= Rules.tutorialMultiplier(data)
+		if weak then
+			Daily.progress(player, "weak", 1)
+		end
+		if just then
+			Daily.progress(player, "just", 1)
 		end
 		local broke = TargetService.damage(target, player, damage, just, weak)
 		Remotes.ShotResult:FireClient(player, {

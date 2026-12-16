@@ -7,7 +7,7 @@ local Config = require(script.Parent:WaitForChild("Config"))
 
 local Rules = {}
 
-export type Nakama = { area: number, rarity: number, shiny: boolean }
+export type Nakama = { area: number, rarity: number, shiny: boolean, event: boolean? } -- event = 祭りの限定なかま
 
 export type Data = {
 	version: number,
@@ -24,6 +24,13 @@ export type Data = {
 	lastSeen: number,
 	breaks: number, -- 壊した数（合計）
 	bestCombo: number,
+	dex: { [string]: boolean }, -- 会ったことのあるなかま（Rules.dexKey）
+	loginDay: number, -- 最後にログインボーナスをもらった日（Rules.dayNumber）
+	streak: number, -- 連続ログイン日数
+	missionDay: number, -- 今のミッションがどの日のものか
+	missionProgress: { number },
+	missionDone: { boolean },
+	codes: { [string]: boolean }, -- 使ったコード
 }
 
 -- 乱数を返す関数（0以上1未満）。テストでは決まった値を返す関数に差し替える
@@ -57,6 +64,13 @@ function Rules.newData(): Data
 		lastSeen = 0,
 		breaks = 0,
 		bestCombo = 0,
+		dex = {},
+		loginDay = 0,
+		streak = 0,
+		missionDay = 0,
+		missionProgress = {},
+		missionDone = {},
+		codes = {},
 	}
 end
 
@@ -102,9 +116,27 @@ function Rules.normalize(saved: any): Data
 	if type(saved.nakama) == "table" then
 		for _, n in saved.nakama do
 			if type(n) == "table" and Config.Areas[n.area] and Config.Rarities[n.rarity] then
-				table.insert(data.nakama, { area = n.area, rarity = n.rarity, shiny = n.shiny == true })
+				table.insert(data.nakama, { area = n.area, rarity = n.rarity, shiny = n.shiny == true, event = n.event == true or nil })
 			end
 		end
+	end
+	for _, key in { "dex", "codes" } do
+		local source = saved[key]
+		if type(source) == "table" then
+			for k, v in source do
+				if type(k) == "string" and v == true then
+					(data :: any)[key][k] = true
+				end
+			end
+		end
+	end
+	data.loginDay = math.floor(num(saved.loginDay, 0, 0, 1e7))
+	data.streak = math.floor(num(saved.streak, 0, 0, 1e6))
+	data.missionDay = math.floor(num(saved.missionDay, 0, 0, 1e7))
+	for i = 1, Config.MissionCount do
+		local progress = type(saved.missionProgress) == "table" and saved.missionProgress[i]
+		data.missionProgress[i] = math.floor(num(progress, 0, 0, 1e9))
+		data.missionDone[i] = type(saved.missionDone) == "table" and saved.missionDone[i] == true
 	end
 	if type(saved.passes) == "table" then
 		for key, value in saved.passes do
@@ -415,11 +447,18 @@ end
 	@param just ジャストでとどめを刺したか
 	@param weak 弱点でとどめを刺したか
 	@param rng 乱数
+	@param eventTarget 祭りの相手なら true（限定なかまが出る）
 	@return 出たなかま。出なければ nil
 ]]
-function Rules.rollNakama(areaIndex: number, boss: boolean, just: boolean, weak: boolean, rng: Rng?): Nakama?
+function Rules.rollNakama(areaIndex: number, boss: boolean, just: boolean, weak: boolean, rng: Rng?, eventTarget: boolean?): Nakama?
 	local random = rng or defaultRng
 	local skilled = just or weak
+	if eventTarget then
+		if random() >= Config.Event.nakamaChance then
+			return nil
+		end
+		return { area = areaIndex, rarity = Rules.rollRarity(skilled, random), shiny = just and weak and random() < Config.ShinyChance, event = true }
+	end
 	if not boss then
 		local chance = if skilled then Config.SkillNakamaChance else Config.NakamaChance
 		if random() >= chance then
@@ -444,6 +483,9 @@ function Rules.nakamaCps(n: Nakama): number
 	if n.shiny then
 		cps *= Config.ShinyMultiplier
 	end
+	if n.event then
+		cps *= Config.Event.cpsBonus
+	end
 	return cps
 end
 
@@ -453,7 +495,8 @@ end
 	@return 名前
 ]]
 function Rules.nakamaName(n: Nakama): string
-	local name = Config.Areas[n.area].nakama[n.rarity] or "なかま"
+	local name = if n.event then Config.Event.nakama[n.rarity] else Config.Areas[n.area].nakama[n.rarity]
+	name = name or "なかま"
 	return if n.shiny then "きらきら" .. name else name
 end
 
@@ -543,6 +586,222 @@ function Rules.offlineBonus(data: Data, now: number): (number, number)
 	end
 	local seconds = math.min(now - data.lastSeen, Config.OfflineCapHours * 3600)
 	return math.floor(Rules.coinsPerSecond(data) * seconds * Config.OfflineRate), seconds
+end
+
+---------------------------------------------------------------------------
+-- はじめての人向け
+---------------------------------------------------------------------------
+
+--[[
+	はじめのうちだけダメージを大きくする倍率（最初の数体が一撃で壊れて、気持ちよさがすぐ分かるように）。
+	@param data プレイヤーデータ
+	@return 倍率
+]]
+function Rules.tutorialMultiplier(data: Data): number
+	return if data.breaks < Config.TutorialBreaks then Config.TutorialMultiplier else 1
+end
+
+--[[
+	最初の1体を壊したときに、必ずもらえるなかま。
+	@return なかま
+]]
+function Rules.firstNakama(): Nakama
+	return { area = Config.FirstNakama.area, rarity = Config.FirstNakama.rarity, shiny = false }
+end
+
+---------------------------------------------------------------------------
+-- なかま図鑑
+---------------------------------------------------------------------------
+
+--[[
+	図鑑の見出し（どのなかまか）を表す文字。きらきらは別の見出しにする。
+	@param n なかま
+	@return 見出し（例 "3:2"、"e:1"、"s:3:2"）
+]]
+function Rules.dexKey(n: Nakama): string
+	local key = if n.event then "e:" .. n.rarity else n.area .. ":" .. n.rarity
+	return if n.shiny then "s:" .. key else key
+end
+
+--[[
+	なかまを図鑑に載せる。
+	@param data プレイヤーデータ
+	@param n なかま
+	@return はじめて会ったなら true
+]]
+function Rules.discover(data: Data, n: Nakama): boolean
+	local key = Rules.dexKey(n)
+	if data.dex[key] then
+		return false
+	end
+	data.dex[key] = true
+	return true
+end
+
+--[[
+	図鑑のふつうのなかま（きらきら・祭りを除く）が、いくつ埋まっているか。
+	@param data プレイヤーデータ
+	@return 見つけた数、全部の数
+]]
+function Rules.dexProgress(data: Data): (number, number)
+	local found = 0
+	for area in Config.Areas do
+		for rarity in Config.Rarities do
+			if data.dex[area .. ":" .. rarity] then
+				found += 1
+			end
+		end
+	end
+	return found, #Config.Areas * #Config.Rarities
+end
+
+---------------------------------------------------------------------------
+-- 毎日のごほうび
+---------------------------------------------------------------------------
+
+--[[
+	時刻から「何日目か」を出す（日本時間の0時で切り替わる）。
+	@param now 時刻（os.time）
+	@return 日の番号
+]]
+function Rules.dayNumber(now: number): number
+	return math.floor((now + Config.DayOffsetHours * 3600) / 86400)
+end
+
+--[[
+	今のエリアで、約 minutes 分遊んだぶんのコイン（ごほうびの量の目安）。
+	@param data プレイヤーデータ
+	@param minutes 分
+	@return コイン
+]]
+function Rules.minutesOfCoins(data: Data, minutes: number): number
+	return Rules.coinPackAmount(data, minutes)
+end
+
+--[[
+	ログインボーナスを受け取る。今日まだ受け取っていなければ、連続日数を数えてコインを渡す。
+	@param data プレイヤーデータ
+	@param now 時刻（os.time）
+	@return 渡したコイン（今日はもう受け取っていたら 0）、連続日数
+]]
+function Rules.claimLogin(data: Data, now: number): (number, number)
+	local today = Rules.dayNumber(now)
+	if data.loginDay >= today then
+		return 0, data.streak
+	end
+	data.streak = if data.loginDay == today - 1 then data.streak + 1 else 1
+	data.loginDay = today
+	local minutes = Config.LoginMinutes[math.min(data.streak, #Config.LoginMinutes)]
+	local coins = Rules.minutesOfCoins(data, minutes)
+	data.coins += coins
+	return coins, data.streak
+end
+
+--[[
+	その日のミッション3つ（日付で決まるので、その日は全員同じ）。
+	@param day 日の番号
+	@return ミッションの一覧
+]]
+function Rules.dailyMissions(day: number): { Config.MissionDef }
+	local pool = table.clone(Config.MissionPool)
+	local picked = {}
+	local seed = day
+	for _ = 1, math.min(Config.MissionCount, #pool) do
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		local index = (seed % #pool) + 1
+		table.insert(picked, table.remove(pool, index))
+	end
+	return picked
+end
+
+--[[
+	日付が変わっていたら、ミッションの進み具合を0に戻す。
+	@param data プレイヤーデータ
+	@param now 時刻（os.time）
+	@return 今日のミッション
+]]
+function Rules.ensureMissions(data: Data, now: number): { Config.MissionDef }
+	local today = Rules.dayNumber(now)
+	if data.missionDay ~= today then
+		data.missionDay = today
+		for i = 1, Config.MissionCount do
+			data.missionProgress[i] = 0
+			data.missionDone[i] = false
+		end
+	end
+	return Rules.dailyMissions(today)
+end
+
+--[[
+	ミッションを進める。達成したらその場でコインを渡す。
+	@param data プレイヤーデータ
+	@param kind 何をしたか（"breaks" / "weak" / "just" / "combo" / "nakama" / "boss" / "chain"）
+	@param amount 増やす数（combo のときは「今のコンボ数」）
+	@param now 時刻（os.time）
+	@return 達成したミッション（{ text, coins } の一覧。なければ空）
+]]
+function Rules.addMissionProgress(data: Data, kind: string, amount: number, now: number): { { text: string, coins: number } }
+	local missions = Rules.ensureMissions(data, now)
+	local finished = {}
+	for i, mission in missions do
+		if mission.kind == kind and not data.missionDone[i] then
+			if kind == "combo" then
+				data.missionProgress[i] = math.max(data.missionProgress[i], amount)
+			else
+				data.missionProgress[i] += amount
+			end
+			if data.missionProgress[i] >= mission.goal then
+				data.missionProgress[i] = mission.goal
+				data.missionDone[i] = true
+				local coins = Rules.minutesOfCoins(data, Config.MissionMinutes)
+				data.coins += coins
+				table.insert(finished, { text = mission.text, coins = coins })
+			end
+		end
+	end
+	return finished
+end
+
+---------------------------------------------------------------------------
+-- コード
+---------------------------------------------------------------------------
+
+--[[
+	コードを使う（1人1回、期限つきのものもある）。
+	@param data プレイヤーデータ
+	@param input 入力された文字（大文字・小文字やまわりの空白は気にしない）
+	@param now 時刻（os.time）
+	@return 成功したか、メッセージ、渡したコイン
+]]
+function Rules.redeemCode(data: Data, input: string, now: number): (boolean, string, number)
+	local code = string.upper((string.gsub(input, "%s", "")))
+	local info = Config.Codes[code]
+	if not info then
+		return false, "そのコードは見つかりません", 0
+	end
+	if info.endsAt > 0 and now >= info.endsAt then
+		return false, "そのコードは期限が切れています", 0
+	end
+	if data.codes[code] then
+		return false, "そのコードはもう使いました", 0
+	end
+	data.codes[code] = true
+	local coins = Rules.minutesOfCoins(data, info.minutes)
+	data.coins += coins
+	return true, "コードを使った！", coins
+end
+
+---------------------------------------------------------------------------
+-- 季節のイベント
+---------------------------------------------------------------------------
+
+--[[
+	祭りをやっている最中か。
+	@param now 時刻（os.time）
+	@return やっていれば true
+]]
+function Rules.eventActive(now: number): boolean
+	return now < Config.Event.endsAt
 end
 
 ---------------------------------------------------------------------------

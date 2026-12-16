@@ -18,6 +18,7 @@ local Effects = require(script.Parent:WaitForChild("Effects"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local SoundTester = require(script.Parent:WaitForChild("SoundTester"))
 local PullPose = require(script.Parent:WaitForChild("PullPose"))
+local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 
 local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {
@@ -31,6 +32,9 @@ local Remotes = {
 	Notify = RemotesFolder:WaitForChild("Notify") :: RemoteEvent,
 	Buy = RemotesFolder:WaitForChild("Buy") :: RemoteFunction,
 	Teleport = RemotesFolder:WaitForChild("Teleport") :: RemoteFunction,
+	DailyUpdated = RemotesFolder:WaitForChild("DailyUpdated") :: RemoteEvent,
+	DexUpdated = RemotesFolder:WaitForChild("DexUpdated") :: RemoteEvent,
+	RedeemCode = RemotesFolder:WaitForChild("RedeemCode") :: RemoteFunction,
 }
 
 local player = Players.LocalPlayer
@@ -512,6 +516,61 @@ for i, row in refs.areaRows do
 	end)
 end
 
+-- 秘密基地へ行く
+refs.baseButton.Activated:Connect(function()
+	Ui.pop(refs.baseButton)
+	local ok, message = Remotes.Teleport:InvokeServer(0)
+	if ok then
+		openPanel("nakama")
+		Sounds.play("area")
+		Effects.banner("秘密基地", Color3.fromRGB(120, 220, 120), "main", 1)
+	else
+		Ui.toast(refs, message)
+	end
+end)
+
+-- コードを使う
+refs.codeButton.Activated:Connect(function()
+	Ui.pop(refs.codeButton)
+	local ok, message = Remotes.RedeemCode:InvokeServer(refs.codeBox.Text)
+	if ok then
+		Sounds.play("buy")
+		Effects.confetti(40)
+		refs.codeBox.Text = ""
+		Ui.toast(refs, message, Color3.fromRGB(240, 170, 40))
+	else
+		Ui.toast(refs, message)
+	end
+end)
+
+--[[
+	図鑑のマスを描き直す。
+	@param keys 会ったことのあるなかまの見出しの一覧
+]]
+local function renderDex(keys: { string })
+	local found: { [string]: boolean } = {}
+	for _, key in keys do
+		found[key] = true
+	end
+	local count = 0
+	for key, cell in refs.dexCells do
+		local a, r = string.match(key, "^(%w+):(%d+)$")
+		local rarity = tonumber(r) or 1
+		local name = if a == "e" then Config.Event.nakama[rarity] else Config.Areas[tonumber(a) or 1].nakama[rarity]
+		if found[key] then
+			cell.Text = (if found["s:" .. key] then "✨" else "") .. name
+			cell.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			if a ~= "e" then
+				count += 1
+			end
+		else
+			cell.Text = "？？？"
+			cell.BackgroundColor3 = Color3.fromRGB(225, 225, 232)
+		end
+	end
+	refs.dexTitle.Text = string.format("見つけたなかま %d / %d", count, #Config.Areas * #Config.Rarities)
+end
+
 -- BGM のオン・オフ（効果音は鳴ったまま）
 local musicOn = true
 refs.musicToggle.Activated:Connect(function()
@@ -580,8 +639,19 @@ Remotes.Reward.OnClientEvent:Connect(function(info: { [string]: any })
 		local n = info.nakama
 		local rarity = Config.Rarities[n.rarity]
 		Sounds.play("nakama")
-		Effects.banner(string.format("なかま「%s」！", n.name), rarity.color, "main", 1.1)
+		if info.tutorial then
+			Effects.banner("やった！ はじめてのなかま！", GOLD, "main", 1.8)
+			Effects.confetti(60)
+		else
+			Effects.banner(string.format("なかま「%s」！", n.name), rarity.color, "main", 1.1)
+		end
 		Ui.toast(refs, string.format("%s（%s）が秘密基地に来た！ +%s/秒", n.name, rarity.name, Format.number(n.cps)), rarity.color)
+		if n.firstTime then
+			Effects.banner("はじめて会った！ 図鑑に登録", Color3.fromRGB(120, 230, 230), "sub", 1.4)
+			if n.bonus > 0 then
+				Ui.toast(refs, string.format("図鑑ボーナス +%s コイン", Format.number(n.bonus)), Color3.fromRGB(40, 170, 170))
+			end
+		end
 		if n.rarity >= 3 or n.shiny then
 			Effects.beam(info.position, rarity.color)
 			Effects.confetti(50)
@@ -605,6 +675,26 @@ Remotes.NakamaUpdated.OnClientEvent:Connect(function(list: { any })
 	Ui.renderNakama(refs, list)
 	refs.nakamaTitle.Text = string.format("一緒に稼ぐ %d / %d　（なかま全部 %d）", #list, player:GetAttribute("BaseSlots") or Config.BaseSlots, player:GetAttribute("NakamaCount") or #list)
 end)
+
+Remotes.DailyUpdated.OnClientEvent:Connect(function(info: { [string]: any })
+	refs.streakLabel.Text = string.format("連続ログイン %d日目", math.max(info.streak, 1))
+	for i, row in refs.missionRows do
+		local mission = info.missions[i]
+		if mission then
+			row.label.Text = mission.text
+			row.fill.Size = UDim2.fromScale(math.clamp(mission.progress / mission.goal, 0, 1), 1)
+			row.state.Text = if mission.done then "達成！" else string.format("%d/%d", mission.progress, mission.goal)
+			row.state.TextColor3 = if mission.done then Color3.fromRGB(70, 170, 80) else Color3.fromRGB(110, 110, 130)
+		end
+	end
+	if info.loginCoins then
+		Sounds.play("buy")
+		Effects.banner(string.format("ログインボーナス %d日目！", info.streak), GOLD, "main", 1.6)
+		Ui.toast(refs, string.format("ログインボーナス +%s コイン（明日も来ると増えるよ）", Format.number(info.loginCoins)), Color3.fromRGB(240, 170, 40))
+	end
+end)
+
+Remotes.DexUpdated.OnClientEvent:Connect(renderDex)
 
 Remotes.Notify.OnClientEvent:Connect(function(text: string)
 	Ui.toast(refs, text, Color3.fromRGB(90, 150, 230))
@@ -643,4 +733,5 @@ refreshAreas()
 Sounds.preload()
 Sounds.startMusic()
 SoundTester.init() -- Studio のときだけ「音テスト」ボタンを出す
-Ui.toast(refs, "光る点をねらって、長押しで引いて、黄色いところで離そう！")
+Tutorial.start(refs.hint, refs.tabs.upgrade)
+renderDex({})

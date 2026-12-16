@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local World = require(script.Parent.World)
 local PlayerData = require(script.Parent.PlayerData)
+local Daily = require(script.Parent.Daily)
 local Remotes = ReplicatedStorage.Remotes
 
 local TargetService = {}
@@ -25,6 +26,7 @@ type Target = {
 	hp: number,
 	maxHp: number,
 	slot: number, -- 置き場の番号（ボスは 0）
+	event: boolean, -- 祭りの相手（限定なかまが出る）
 	damageBy: { [Player]: number },
 	bar: Frame,
 }
@@ -125,7 +127,9 @@ end
 local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): Target
 	local area = Config.Areas[areaIndex]
 	local boss = slotIndex == 0
-	local kind = if boss then area.boss else area.targets[math.random(1, #area.targets)]
+	-- 祭りの期間中は、ふつうの置き場にときどき祭りの相手（雪だるま・プレゼント）が出る
+	local event = not boss and Rules.eventActive(os.time()) and math.random() < Config.Event.spawnChance
+	local kind = if boss then area.boss elseif event then Config.Event.targets[math.random(1, #Config.Event.targets)] else area.targets[math.random(1, #area.targets)]
 	local size, turn, height, front = shapeOf(kind, 1)
 	local center = base.Position + Vector3.new(0, height / 2, 0)
 
@@ -164,6 +168,14 @@ local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): 
 	light.Brightness = 2
 	light.Parent = weak
 
+	if event then
+		-- 祭りの相手の目印：金色のリボンと、キラキラ
+		part({ Name = "Ribbon", Size = Vector3.new(size.X + 0.1, size.Y * 0.18, size.Z + 0.1), CFrame = CFrame.new(center), Color = Color3.fromRGB(255, 210, 60), Material = Enum.Material.Foil, CanCollide = false, Parent = model })
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = Color3.fromRGB(255, 230, 120)
+		sparkles.Parent = body
+	end
+
 	local maxHp = Rules.targetHp(areaIndex, boss)
 	local bar = addHealthBar(body, height, boss, kind.name)
 	model:SetAttribute("TargetId", nextId)
@@ -181,6 +193,7 @@ local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): 
 		hp = maxHp,
 		maxHp = maxHp,
 		slot = slotIndex,
+		event = event,
 		damageBy = {},
 		bar = bar,
 	}
@@ -237,12 +250,14 @@ end
 	@param target 壊れた相手
 	@param just とどめがジャストだったか（とどめを刺した本人だけ）
 	@param weak とどめが弱点だったか（とどめを刺した本人だけ）
+	@param chain 連鎖崩れで壊れたか
 ]]
-local function reward(player: Player, target: Target, just: boolean, weak: boolean)
+local function reward(player: Player, target: Target, just: boolean, weak: boolean, chain: boolean)
 	local data = PlayerData.get(player)
 	if not data then
 		return
 	end
+	local firstBreak = data.breaks == 0
 	local skilled = just or weak
 	local coins = Rules.breakCoins(data, target.area, target.boss, skilled)
 	data.coins += coins
@@ -254,11 +269,26 @@ local function reward(player: Player, target: Target, just: boolean, weak: boole
 		data.bestCombo = combo
 	end
 
-	local nakama = Rules.rollNakama(target.area, target.boss, just, weak)
+	-- いちばん最初の1体からは、必ずなかまが出る（はじめての人に「集める楽しさ」をすぐ見せる）
+	local nakama = if firstBreak then Rules.firstNakama() else Rules.rollNakama(target.area, target.boss, just, weak, nil, target.event)
 	local nakamaInfo = nil
 	if nakama then
 		Rules.addNakama(data, nakama)
-		nakamaInfo = { name = Rules.nakamaName(nakama), rarity = nakama.rarity, shiny = nakama.shiny, cps = Rules.nakamaCps(nakama) }
+		local firstTime = Rules.discover(data, nakama)
+		local bonus = if firstTime then Rules.minutesOfCoins(data, Config.DexBonusMinutes) else 0
+		data.coins += bonus
+		nakamaInfo = {
+			name = Rules.nakamaName(nakama),
+			rarity = nakama.rarity,
+			shiny = nakama.shiny,
+			event = nakama.event == true,
+			cps = Rules.nakamaCps(nakama),
+			firstTime = firstTime,
+			bonus = bonus,
+		}
+		if firstTime then
+			Daily.sendDex(player)
+		end
 	end
 
 	local unlocked = nil
@@ -270,6 +300,18 @@ local function reward(player: Player, target: Target, just: boolean, weak: boole
 	if nakama then
 		PlayerData.sendNakama(player)
 	end
+	-- 今日のミッションを進める
+	Daily.progress(player, "breaks", 1)
+	Daily.progress(player, "combo", combo)
+	if nakama then
+		Daily.progress(player, "nakama", 1)
+	end
+	if target.boss then
+		Daily.progress(player, "boss", 1)
+	end
+	if chain then
+		Daily.progress(player, "chain", 1)
+	end
 	Remotes.Reward:FireClient(player, {
 		coins = coins,
 		combo = combo,
@@ -280,6 +322,7 @@ local function reward(player: Player, target: Target, just: boolean, weak: boole
 		unlocked = unlocked,
 		unlockedName = if unlocked then Config.Areas[unlocked].name else nil,
 		position = target.body.Position,
+		tutorial = firstBreak,
 	})
 end
 
@@ -289,8 +332,9 @@ end
 	@param killer とどめを刺したプレイヤー
 	@param just とどめがジャストだったか
 	@param weak とどめが弱点だったか
+	@param chain 連鎖崩れで壊れたか
 ]]
-local function breakTarget(target: Target, killer: Player?, just: boolean, weak: boolean)
+local function breakTarget(target: Target, killer: Player?, just: boolean, weak: boolean, chain: boolean)
 	if not targets[target.id] then
 		return
 	end
@@ -301,13 +345,13 @@ local function breakTarget(target: Target, killer: Player?, just: boolean, weak:
 		-- ボスは、十分にダメージを与えた全員が倒したことになる
 		for player, dealt in target.damageBy do
 			if player.Parent and dealt >= target.maxHp * BOSS_SHARE then
-				reward(player, target, player == killer and just, player == killer and weak)
+				reward(player, target, player == killer and just, player == killer and weak, false)
 			end
 		end
 		local name = if killer then killer.DisplayName else "みんな"
 		Remotes.Notify:FireAllClients(string.format("%s たちが ボス「%s」を元に戻した！", name, target.kind.name))
 	elseif killer and killer.Parent then
-		reward(killer, target, just, weak)
+		reward(killer, target, just, weak, chain)
 	end
 
 	local size, turn = shapeOf(target.kind, 1)
@@ -329,7 +373,7 @@ local function breakTarget(target: Target, killer: Player?, just: boolean, weak:
 				local above = bySlot[target.area .. ":" .. i]
 				if above then
 					task.delay(0.15, function()
-						TargetService.damage(above, killer, above.maxHp * Config.ChainDamage, false, false)
+						TargetService.damage(above, killer, above.maxHp * Config.ChainDamage, false, false, true)
 					end)
 				end
 			end
@@ -353,9 +397,10 @@ end
 	@param amount ダメージ
 	@param just ジャストだったか
 	@param weak 弱点だったか
+	@param chain 連鎖崩れのダメージなら true
 	@return 壊れたら true
 ]]
-function TargetService.damage(target: Target, player: Player?, amount: number, just: boolean, weak: boolean): boolean
+function TargetService.damage(target: Target, player: Player?, amount: number, just: boolean, weak: boolean, chain: boolean?): boolean
 	if not targets[target.id] or amount <= 0 then
 		return false
 	end
@@ -365,7 +410,7 @@ function TargetService.damage(target: Target, player: Player?, amount: number, j
 	end
 	target.bar.Size = UDim2.fromScale(math.clamp(target.hp / target.maxHp, 0, 1), 1)
 	if target.hp <= 0 then
-		breakTarget(target, player, just, weak)
+		breakTarget(target, player, just, weak, chain == true)
 		return true
 	end
 	return false

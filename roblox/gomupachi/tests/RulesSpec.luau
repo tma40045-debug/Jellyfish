@@ -282,6 +282,109 @@ test("課金：パスと商品の key が重ならない", function()
 	eq(Config.findPass("nope"), nil)
 end)
 
+test("はじめて：最初の数体はダメージ4倍、最初のなかまは必ずレア", function()
+	local d = Rules.newData()
+	eq(Rules.tutorialMultiplier(d), Config.TutorialMultiplier)
+	-- 小石でいっぱいに引けば、豆腐が一撃
+	assert(Rules.shotDamage(d, 1, 1, false) * Rules.tutorialMultiplier(d) >= Config.Areas[1].hp)
+	d.breaks = Config.TutorialBreaks
+	eq(Rules.tutorialMultiplier(d), 1)
+	local first = Rules.firstNakama()
+	eq(first.rarity, Config.FirstNakama.rarity)
+end)
+
+test("図鑑：はじめて会ったときだけ true、きらきらと祭りは別の見出し", function()
+	local d = Rules.newData()
+	eq(Rules.discover(d, { area = 2, rarity = 1, shiny = false }), true)
+	eq(Rules.discover(d, { area = 2, rarity = 1, shiny = false }), false)
+	eq(Rules.discover(d, { area = 2, rarity = 1, shiny = true }), true)
+	eq(Rules.discover(d, { area = 2, rarity = 1, shiny = false, event = true }), true)
+	local found, total = Rules.dexProgress(d)
+	eq(found, 1)
+	eq(total, 40)
+end)
+
+test("ログインボーナス：1日1回、連続日数で増え、途切れたら1日目に戻る", function()
+	local d = Rules.newData()
+	local day = 86400 * 20000
+	local coins, streak = Rules.claimLogin(d, day)
+	assert(coins > 0)
+	eq(streak, 1)
+	eq(Rules.claimLogin(d, day + 3600), 0) -- 同じ日はもらえない
+	local _, s2 = Rules.claimLogin(d, day + 86400)
+	eq(s2, 2)
+	local _, s3 = Rules.claimLogin(d, day + 86400 * 3)
+	eq(s3, 1)
+end)
+
+test("日付は日本時間の0時で変わる", function()
+	local utcMidnight = 86400 * 20000
+	eq(Rules.dayNumber(utcMidnight - 9 * 3600 - 1), Rules.dayNumber(utcMidnight - 9 * 3600) - 1)
+end)
+
+test("ミッション：その日の3つは毎回同じで、重ならない", function()
+	local a = Rules.dailyMissions(12345)
+	local b = Rules.dailyMissions(12345)
+	eq(#a, Config.MissionCount)
+	local seen = {}
+	for i, m in a do
+		eq(m.kind, b[i].kind)
+		assert(not seen[m.kind], "duplicate mission")
+		seen[m.kind] = true
+	end
+end)
+
+test("ミッション：達成でコイン、日付が変わるとリセット", function()
+	local d = Rules.newData()
+	local now = 86400 * 20000
+	local missions = Rules.ensureMissions(d, now)
+	local target = missions[1]
+	local amount = if target.kind == "combo" then target.goal else 1
+	local finished = {}
+	for _ = 1, (if target.kind == "combo" then 1 else target.goal) do
+		finished = Rules.addMissionProgress(d, target.kind, amount, now)
+	end
+	eq(#finished, 1)
+	eq(d.missionDone[1], true)
+	assert(d.coins > 0)
+	eq(#Rules.addMissionProgress(d, target.kind, amount, now), 0) -- 2回は達成しない
+	Rules.ensureMissions(d, now + 86400)
+	eq(d.missionDone[1], false)
+	eq(d.missionProgress[1], 0)
+end)
+
+test("コード：大文字小文字を気にせず1回だけ、期限切れは使えない", function()
+	local d = Rules.newData()
+	local ok, _, coins = Rules.redeemCode(d, " gomupachi ", 0)
+	eq(ok, true)
+	assert(coins > 0)
+	eq((Rules.redeemCode(d, "GOMUPACHI", 0)), false)
+	eq((Rules.redeemCode(d, "NOPE", 0)), false)
+	eq((Rules.redeemCode(d, "WINTER2026", Config.Codes.WINTER2026.endsAt)), false)
+end)
+
+test("祭り：限定なかまは祭りの名前で、稼ぎが多い", function()
+	local n = Rules.rollNakama(3, false, false, false, seq({ 0, 0 }), true)
+	eq(n.event, true)
+	eq(Rules.nakamaName(n), Config.Event.nakama[n.rarity])
+	near(Rules.nakamaCps(n), Config.Areas[3].cps * Config.Rarities[n.rarity].multiplier * Config.Event.cpsBonus)
+	eq(Rules.rollNakama(3, false, false, false, seq({ 0.99 }), true), nil)
+	eq(Rules.eventActive(Config.Event.endsAt - 1), true)
+	eq(Rules.eventActive(Config.Event.endsAt), false)
+end)
+
+test("normalize：新しい項目も読み直せる", function()
+	local d = Rules.normalize({ dex = { ["1:1"] = true, [5] = true }, codes = { GOMUPACHI = true }, streak = 3, loginDay = 10, missionProgress = { 4, "x" }, missionDone = { true }, nakama = { { area = 1, rarity = 1, event = true } } })
+	eq(d.dex["1:1"], true)
+	eq(d.codes.GOMUPACHI, true)
+	eq(d.streak, 3)
+	eq(d.missionProgress[1], 4)
+	eq(d.missionProgress[2], 0)
+	eq(d.missionDone[1], true)
+	eq(d.missionDone[2], false)
+	eq(d.nakama[1].event, true)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")

@@ -96,6 +96,7 @@ local function shopRow(parent: Frame, y: number): (TextLabel, TextButton)
 end
 
 export type AreaRow = { info: TextLabel, go: TextButton }
+export type MissionRow = { label: TextLabel, fill: Frame, state: TextLabel }
 
 export type Refs = {
 	gui: ScreenGui,
@@ -123,6 +124,14 @@ export type Refs = {
 	areaRows: { AreaRow },
 	nakamaTitle: TextLabel,
 	nakamaList: ScrollingFrame,
+	baseButton: TextButton,
+	streakLabel: TextLabel,
+	missionRows: { MissionRow },
+	codeBox: TextBox,
+	codeButton: TextButton,
+	dexTitle: TextLabel,
+	dexCells: { [string]: TextLabel },
+	hint: TextLabel,
 	toastHolder: Frame,
 }
 
@@ -219,6 +228,8 @@ function Ui.build(): Refs
 	-- 左下：タブ（上から ♪・強化・弾・エリア・なかま）
 	local tabs: { [string]: TextButton } = {}
 	local tabDefs = {
+		{ key = "daily", text = "ごほうび", color = Color3.fromRGB(240, 170, 40) },
+		{ key = "dex", text = "図鑑", color = Color3.fromRGB(40, 170, 170) },
 		{ key = "nakama", text = "なかま", color = Color3.fromRGB(80, 190, 110) },
 		{ key = "area", text = "エリア", color = Color3.fromRGB(90, 150, 230) },
 		{ key = "ammo", text = "弾", color = Color3.fromRGB(170, 110, 230) },
@@ -267,9 +278,10 @@ function Ui.build(): Refs
 
 	local nakamaPanel = makePanel("nakama", "秘密基地のなかま")
 	local nakamaTitle = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 24), TextColor3 = Color3.fromRGB(70, 160, 80), Text = "", Parent = nakamaPanel })
+	local baseButton = button({ Position = UDim2.fromOffset(12, 70), Size = UDim2.new(1, -24, 0, 40), Text = "秘密基地へ行く", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = nakamaPanel })
 	local nakamaList = Instance.new("ScrollingFrame")
-	nakamaList.Position = UDim2.fromOffset(8, 72)
-	nakamaList.Size = UDim2.new(1, -16, 1, -80)
+	nakamaList.Position = UDim2.fromOffset(8, 118)
+	nakamaList.Size = UDim2.new(1, -16, 1, -126)
 	nakamaList.BackgroundTransparency = 1
 	nakamaList.BorderSizePixel = 0
 	nakamaList.ScrollBarThickness = 6
@@ -280,6 +292,74 @@ function Ui.build(): Refs
 	listLayout.Padding = UDim.new(0, 6)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = nakamaList
+
+	-- ごほうび：連続ログイン、今日のミッション、コード入力
+	local dailyPanel = makePanel("daily", "ごほうび")
+	local streakLabel = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 26), Text = "連続ログイン 1日目", TextColor3 = Color3.fromRGB(220, 140, 20), Parent = dailyPanel })
+	label({ Position = UDim2.fromOffset(12, 74), Size = UDim2.new(1, -24, 0, 22), Text = "今日のミッション", Parent = dailyPanel })
+	local missionRows: { MissionRow } = {}
+	for i = 1, Config.MissionCount do
+		local row = panel({ Position = UDim2.fromOffset(10, 100 + (i - 1) * 70), Size = UDim2.new(1, -20, 0, 62), BackgroundColor3 = WHITE, Parent = dailyPanel })
+		local text = label({ Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -90, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = row })
+		local state = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(76, 26), TextXAlignment = Enum.TextXAlignment.Right, Text = "", Parent = row })
+		local bar = Instance.new("Frame")
+		bar.Position = UDim2.fromOffset(10, 38)
+		bar.Size = UDim2.new(1, -20, 0, 14)
+		bar.BackgroundColor3 = Color3.fromRGB(225, 225, 230)
+		bar.BorderSizePixel = 0
+		bar.Parent = row
+		round(bar, 7)
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(240, 170, 40)
+		fill.BorderSizePixel = 0
+		fill.Parent = bar
+		round(fill, 7)
+		missionRows[i] = { label = text, fill = fill, state = state }
+	end
+	label({ Position = UDim2.fromOffset(12, 318), Size = UDim2.new(1, -24, 0, 22), Text = "コードを入れる", Parent = dailyPanel })
+	local codeBox = Instance.new("TextBox")
+	codeBox.Position = UDim2.fromOffset(12, 346)
+	codeBox.Size = UDim2.new(1, -120, 0, 44)
+	codeBox.BackgroundColor3 = WHITE
+	codeBox.Font = FONT
+	codeBox.TextScaled = true
+	codeBox.TextColor3 = INK
+	codeBox.PlaceholderText = "ここに入力"
+	codeBox.Text = ""
+	codeBox.ClearTextOnFocus = false
+	codeBox.Parent = dailyPanel
+	round(codeBox, 10)
+	local codeButton = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 346), Size = UDim2.fromOffset(96, 44), Text = "決定", BackgroundColor3 = Color3.fromRGB(240, 170, 40), Parent = dailyPanel })
+
+	-- 図鑑：エリアごとに4種類（ふつう・レア・エピック・伝説）と、祭りの限定なかま
+	local dexPanel = makePanel("dex", "なかま図鑑")
+	local dexTitle = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 24), Text = "", TextColor3 = Color3.fromRGB(40, 150, 150), Parent = dexPanel })
+	local dexScroll = Instance.new("ScrollingFrame")
+	dexScroll.Position = UDim2.fromOffset(8, 72)
+	dexScroll.Size = UDim2.new(1, -16, 1, -80)
+	dexScroll.BackgroundTransparency = 1
+	dexScroll.BorderSizePixel = 0
+	dexScroll.ScrollBarThickness = 6
+	dexScroll.CanvasSize = UDim2.fromOffset(0, (#Config.Areas + 1) * 62)
+	dexScroll.Parent = dexPanel
+	local dexCells: { [string]: TextLabel } = {}
+	local function dexRow(rowIndex: number, title: string, keyPrefix: string)
+		local y = (rowIndex - 1) * 62
+		label({ Position = UDim2.fromOffset(4, y), Size = UDim2.new(1, -16, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(110, 110, 130), Text = title, Parent = dexScroll })
+		for rarity, info in Config.Rarities do
+			local cell = label({ Position = UDim2.new((rarity - 1) / #Config.Rarities, 2, 0, y + 20), Size = UDim2.new(1 / #Config.Rarities, -8, 0, 36), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(235, 235, 240), TextColor3 = info.color, TextStrokeTransparency = 0.7, Text = "？？？", Parent = dexScroll })
+			round(cell, 8)
+			dexCells[keyPrefix .. rarity] = cell
+		end
+	end
+	for i, area in Config.Areas do
+		dexRow(i, string.format("%d. %s", i, area.name), i .. ":")
+	end
+	dexRow(#Config.Areas + 1, Config.Event.name .. "（限定）", "e:")
+
+	-- 画面の上のほうの「次にやること」の案内（はじめての人向け）
+	local hint = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 86), Size = UDim2.fromOffset(560, 34), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.1, Visible = false, Parent = gui })
 
 	-- お知らせ（下から順に積む）
 	local toastHolder = Instance.new("Frame")
@@ -324,6 +404,14 @@ function Ui.build(): Refs
 		areaRows = areaRows,
 		nakamaTitle = nakamaTitle,
 		nakamaList = nakamaList,
+		baseButton = baseButton,
+		streakLabel = streakLabel,
+		missionRows = missionRows,
+		codeBox = codeBox,
+		codeButton = codeButton,
+		dexTitle = dexTitle,
+		dexCells = dexCells,
+		hint = hint,
 		toastHolder = toastHolder,
 	}
 end

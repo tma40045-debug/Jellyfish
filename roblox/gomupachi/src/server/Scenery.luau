@@ -92,7 +92,7 @@ local NOREN = { Color3.fromRGB(40, 70, 140), Color3.fromRGB(180, 40, 40), Color3
 	@param seed 色や看板を選ぶための番号
 	@param parent 置く場所
 ]]
-local function house(base: Vector3, front: Vector3, w: number, d: number, h: number, shop: boolean, seed: number, parent: Instance)
+function Scenery.house(base: Vector3, front: Vector3, w: number, d: number, h: number, shop: boolean, seed: number, parent: Instance)
 	local look = CFrame.lookAt(base, base + front) -- -Z が正面
 	local wall = WALLS[(seed % #WALLS) + 1]
 	local roof = ROOFS[(seed % #ROOFS) + 1]
@@ -121,7 +121,7 @@ end
 	@param scale 大きさ
 	@param parent 置く場所
 ]]
-local function tree(base: Vector3, scale: number, parent: Instance)
+function Scenery.tree(base: Vector3, scale: number, parent: Instance)
 	local trunkH = 6 * scale
 	part({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(trunkH, 1.4 * scale, 1.4 * scale), CFrame = CFrame.new(base + Vector3.new(0, trunkH / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 85, 55), Material = Enum.Material.Wood, Parent = parent })
 	for i, offset in { Vector3.new(0, 0, 0), Vector3.new(1.6, -0.8, 0.6), Vector3.new(-1.4, -0.6, -0.8) } do
@@ -191,13 +191,13 @@ end
 local function landmark(index: number, at: Vector3, parent: Instance)
 	if index == 1 then
 		-- 空き地の大きな木と、積んだ土管
-		tree(at, 3.2, parent)
+		Scenery.tree(at, 3.2, parent)
 		for i, offset in { Vector3.new(-16, 3, 6), Vector3.new(-9, 3, 6), Vector3.new(-12.5, 9, 6) } do
 			part({ Name = "Dokan" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(14, 6.5, 6.5), CFrame = CFrame.new(at + offset) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.Concrete, Parent = parent })
 		end
 	elseif index == 2 then
 		-- 大きな駄菓子屋
-		house(at, Vector3.new(0, 0, 1), 44, 18, 20, true, 0, parent)
+		Scenery.house(at, Vector3.new(0, 0, 1), 44, 18, 20, true, 0, parent)
 		local sign = part({ Name = "BigSign", Size = Vector3.new(30, 6, 1), CFrame = CFrame.new(at + Vector3.new(0, 25, 10)), Color = Color3.fromRGB(240, 220, 90), Parent = parent })
 		write(sign, Enum.NormalId.Back, "だがしや", Color3.fromRGB(200, 50, 50))
 	elseif index == 3 then
@@ -301,7 +301,7 @@ function Scenery.decorateArea(index: number, origin: Vector3, parent: Instance)
 			seed += 1
 			local w = 14 + (seed % 3) * 2
 			local h = 10 + (seed % 4) * 2
-			house(outer + Vector3.new(side * 58, 0, z), Vector3.new(-side, 0, 0), w, 12, h, seed % 2 == 0, seed, folder)
+			Scenery.house(outer + Vector3.new(side * 58, 0, z), Vector3.new(-side, 0, 0), w, 12, h, seed % 2 == 0, seed, folder)
 		end
 	end
 
@@ -323,11 +323,48 @@ function Scenery.decorateArea(index: number, origin: Vector3, parent: Instance)
 	end
 
 	-- デッキの両わきの木
-	tree(ground + Vector3.new(-34, 0, 10), 1.2, folder)
-	tree(ground + Vector3.new(34, 0, 12), 1.1, folder)
+	Scenery.tree(ground + Vector3.new(-34, 0, 10), 1.2, folder)
+	Scenery.tree(ground + Vector3.new(34, 0, 12), 1.1, folder)
 
 	-- ボスの奥の大きな目印
 	landmark(index, outer + Vector3.new(0, 0, -168), folder)
+end
+
+--[[
+	冬の祭りの飾り：降る雪と、デッキの横のクリスマスツリー（祭りの期間だけ呼ばれる）。
+	@param origin エリアのデッキの中心
+	@param parent 置く場所
+]]
+function Scenery.winter(origin: Vector3, parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Winter"
+	folder.Parent = parent
+	-- 雪：壊し場の上の、見えない板から降らせる
+	local cloud = part({ Name = "SnowCloud", Size = Vector3.new(90, 1, 150), CFrame = CFrame.new(origin + Vector3.new(0, 40, -60)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = folder })
+	local snow = Instance.new("ParticleEmitter")
+	snow.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	snow.Size = NumberSequence.new(0.35)
+	snow.Lifetime = NumberRange.new(8, 10)
+	snow.Rate = 40
+	snow.Speed = NumberRange.new(4, 6)
+	snow.EmissionDirection = Enum.NormalId.Bottom
+	snow.SpreadAngle = Vector2.new(15, 15)
+	snow.LightEmission = 0.3
+	snow.Parent = cloud
+	-- クリスマスツリー（重ねた円柱の木、光る飾り玉、てっぺんの星）
+	local base = Vector3.new(origin.X + 22, GROUND_TOP, origin.Z + 14)
+	part({ Name = "TreeTrunk", Size = Vector3.new(1.5, 3, 1.5), CFrame = CFrame.new(base + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(110, 75, 50), Material = Enum.Material.Wood, Parent = folder })
+	for i = 0, 3 do
+		local r = 9 - i * 2
+		part({ Name = "TreeLayer", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, r, r), CFrame = CFrame.new(base + Vector3.new(0, 4 + i * 2.8, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(40, 130, 70), Material = Enum.Material.Grass, Parent = folder })
+	end
+	for i = 1, 12 do
+		local angle = i * 2.4
+		local y = 3.5 + (i % 4) * 2.8
+		local radius = (9 - (i % 4) * 2) / 2 + 0.2
+		part({ Name = "Ornament", Shape = Enum.PartType.Ball, Size = Vector3.new(0.8, 0.8, 0.8), Position = base + Vector3.new(math.cos(angle) * radius, y, math.sin(angle) * radius), Color = FLAG_COLORS[(i % #FLAG_COLORS) + 1], Material = Enum.Material.Neon, CanCollide = false, Parent = folder })
+	end
+	part({ Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.8, 1.8), Position = base + Vector3.new(0, 15.5, 0), Color = Color3.fromRGB(255, 220, 60), Material = Enum.Material.Neon, CanCollide = false, Parent = folder })
 end
 
 --[[

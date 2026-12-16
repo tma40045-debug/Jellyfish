@@ -14,55 +14,70 @@
       </Item>
       <Item class="RemoteEvent" referent="3">
         <Properties>
-          <string name="Name">NakamaUpdated</string>
+          <string name="Name">DailyUpdated</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="4">
         <Properties>
-          <string name="Name">Notify</string>
+          <string name="Name">DexUpdated</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="5">
         <Properties>
-          <string name="Name">PullStart</string>
+          <string name="Name">NakamaUpdated</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="6">
         <Properties>
-          <string name="Name">Reward</string>
+          <string name="Name">Notify</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="7">
         <Properties>
-          <string name="Name">Shoot</string>
+          <string name="Name">PullStart</string>
         </Properties>
       </Item>
-      <Item class="RemoteEvent" referent="8">
+      <Item class="RemoteFunction" referent="8">
         <Properties>
-          <string name="Name">ShotFired</string>
+          <string name="Name">RedeemCode</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="9">
         <Properties>
-          <string name="Name">ShotResult</string>
+          <string name="Name">Reward</string>
         </Properties>
       </Item>
       <Item class="RemoteEvent" referent="10">
         <Properties>
+          <string name="Name">Shoot</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="11">
+        <Properties>
+          <string name="Name">ShotFired</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="12">
+        <Properties>
+          <string name="Name">ShotResult</string>
+        </Properties>
+      </Item>
+      <Item class="RemoteEvent" referent="13">
+        <Properties>
           <string name="Name">TargetBroken</string>
         </Properties>
       </Item>
-      <Item class="RemoteFunction" referent="11">
+      <Item class="RemoteFunction" referent="14">
         <Properties>
           <string name="Name">Teleport</string>
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="12">
+    <Item class="Folder" referent="15">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">Ballistics</string>
           <string name="Source"><![CDATA[--!strict
@@ -121,7 +136,7 @@ return Ballistics
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -421,6 +436,69 @@ Config.ShinyChance = 0.05 -- ジャスト「かつ」弱点でとどめを刺し
 Config.ShinyMultiplier = 3
 
 ---------------------------------------------------------------------------
+-- はじめての人向け（最初の1分で「気持ちいい」を味わってもらう）
+---------------------------------------------------------------------------
+
+Config.TutorialBreaks = 3 -- 最初にこの数を壊すまでは、ダメージが大きくなる（豆腐が一撃で壊れる）
+Config.TutorialMultiplier = 4
+Config.FirstNakama = { area = 1, rarity = 2 } -- 最初の1体を壊すと、必ずこのなかまが出る
+
+---------------------------------------------------------------------------
+-- なかま図鑑（はじめて会ったなかまのごほうび）
+---------------------------------------------------------------------------
+
+Config.DexBonusMinutes = 3 -- はじめてのなかまに会うと、今のエリアで約この分数ぶんのコイン
+
+---------------------------------------------------------------------------
+-- 毎日のごほうび（ログインボーナスと、今日のミッション）
+---------------------------------------------------------------------------
+
+Config.DayOffsetHours = 9 -- 日付の切り替わりを日本時間の0時にする
+Config.LoginMinutes = { 5, 8, 10, 15, 20, 25, 40 } -- 連続ログイン1〜7日目のコイン（今のエリアで約何分ぶんか）。8日目からは7日目と同じ
+Config.MissionCount = 3
+Config.MissionMinutes = 10 -- ミッション1つのごほうび（今のエリアで約何分ぶんか）
+
+export type MissionDef = { kind: string, goal: number, text: string }
+
+-- ミッションの候補。毎日この中から3つ選ばれる（日付で決まるので、その日は全員同じ）
+Config.MissionPool = {
+	{ kind = "breaks", goal = 40, text = "相手を40体壊す" },
+	{ kind = "weak", goal = 15, text = "弱点に15回当てる" },
+	{ kind = "just", goal = 20, text = "ジャストで20回当てる" },
+	{ kind = "combo", goal = 6, text = "6コンボを出す" },
+	{ kind = "nakama", goal = 3, text = "なかまを3体見つける" },
+	{ kind = "boss", goal = 1, text = "ボスを1体倒す" },
+	{ kind = "chain", goal = 5, text = "連鎖崩れで5体壊す" },
+}
+
+---------------------------------------------------------------------------
+-- 季節のイベント（今は「冬のカチコチ祭り」。クリスマスからお正月まで）
+---------------------------------------------------------------------------
+
+Config.Event = {
+	name = "冬のカチコチ祭り",
+	endsAt = 1799334000, -- 2027年1月8日 0時（日本時間）に終わる
+	spawnChance = 0.2, -- ふつうの置き場に、祭りの相手が出る確率
+	nakamaChance = 0.35, -- 祭りの相手を壊したときに、限定なかまが出る確率
+	cpsBonus = 1.5, -- 限定なかまは、同じレア度のなかまよりこの倍だけ多く稼ぐ
+	targets = {
+		{ name = "カチコチ雪だるま", shape = "ball", size = { 4, 4, 4 }, color = Color3.fromRGB(250, 250, 255), material = "Snow" },
+		{ name = "カチコチプレゼント", shape = "block", size = { 3.5, 3.5, 3.5 }, color = Color3.fromRGB(220, 50, 60), material = "SmoothPlastic" },
+	},
+	nakama = { "ゆきとうふ", "トナカイぷりん", "サンタこんにゃく", "金のベル" }, -- レア度ごと
+}
+
+---------------------------------------------------------------------------
+-- コード（SNS などで配る合言葉。入れるとコインがもらえる。1人1回）
+---------------------------------------------------------------------------
+
+Config.Codes = {
+	GOMUPACHI = { minutes = 15, endsAt = 0 }, -- endsAt が 0 なら期限なし
+	KACHIKOCHI = { minutes = 10, endsAt = 0 },
+	WINTER2026 = { minutes = 30, endsAt = 1799334000 },
+}
+
+---------------------------------------------------------------------------
 -- Robux の商品（ID が 0 のものは売らない。作ったら ID を入れる）
 ---------------------------------------------------------------------------
 
@@ -453,7 +531,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">DataLock</string>
           <string name="Source"><![CDATA[--!strict
@@ -536,7 +614,7 @@ return DataLock
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Format</string>
           <string name="Source"><![CDATA[--!strict
@@ -589,7 +667,7 @@ return Format
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Rules</string>
           <string name="Source"><![CDATA[--!strict
@@ -601,7 +679,7 @@ local Config = require(script.Parent:WaitForChild("Config"))
 
 local Rules = {}
 
-export type Nakama = { area: number, rarity: number, shiny: boolean }
+export type Nakama = { area: number, rarity: number, shiny: boolean, event: boolean? } -- event = 祭りの限定なかま
 
 export type Data = {
 	version: number,
@@ -618,6 +696,13 @@ export type Data = {
 	lastSeen: number,
 	breaks: number, -- 壊した数（合計）
 	bestCombo: number,
+	dex: { [string]: boolean }, -- 会ったことのあるなかま（Rules.dexKey）
+	loginDay: number, -- 最後にログインボーナスをもらった日（Rules.dayNumber）
+	streak: number, -- 連続ログイン日数
+	missionDay: number, -- 今のミッションがどの日のものか
+	missionProgress: { number },
+	missionDone: { boolean },
+	codes: { [string]: boolean }, -- 使ったコード
 }
 
 -- 乱数を返す関数（0以上1未満）。テストでは決まった値を返す関数に差し替える
@@ -651,6 +736,13 @@ function Rules.newData(): Data
 		lastSeen = 0,
 		breaks = 0,
 		bestCombo = 0,
+		dex = {},
+		loginDay = 0,
+		streak = 0,
+		missionDay = 0,
+		missionProgress = {},
+		missionDone = {},
+		codes = {},
 	}
 end
 
@@ -696,9 +788,27 @@ function Rules.normalize(saved: any): Data
 	if type(saved.nakama) == "table" then
 		for _, n in saved.nakama do
 			if type(n) == "table" and Config.Areas[n.area] and Config.Rarities[n.rarity] then
-				table.insert(data.nakama, { area = n.area, rarity = n.rarity, shiny = n.shiny == true })
+				table.insert(data.nakama, { area = n.area, rarity = n.rarity, shiny = n.shiny == true, event = n.event == true or nil })
 			end
 		end
+	end
+	for _, key in { "dex", "codes" } do
+		local source = saved[key]
+		if type(source) == "table" then
+			for k, v in source do
+				if type(k) == "string" and v == true then
+					(data :: any)[key][k] = true
+				end
+			end
+		end
+	end
+	data.loginDay = math.floor(num(saved.loginDay, 0, 0, 1e7))
+	data.streak = math.floor(num(saved.streak, 0, 0, 1e6))
+	data.missionDay = math.floor(num(saved.missionDay, 0, 0, 1e7))
+	for i = 1, Config.MissionCount do
+		local progress = type(saved.missionProgress) == "table" and saved.missionProgress[i]
+		data.missionProgress[i] = math.floor(num(progress, 0, 0, 1e9))
+		data.missionDone[i] = type(saved.missionDone) == "table" and saved.missionDone[i] == true
 	end
 	if type(saved.passes) == "table" then
 		for key, value in saved.passes do
@@ -1009,11 +1119,18 @@ end
 	@param just ジャストでとどめを刺したか
 	@param weak 弱点でとどめを刺したか
 	@param rng 乱数
+	@param eventTarget 祭りの相手なら true（限定なかまが出る）
 	@return 出たなかま。出なければ nil
 ]]
-function Rules.rollNakama(areaIndex: number, boss: boolean, just: boolean, weak: boolean, rng: Rng?): Nakama?
+function Rules.rollNakama(areaIndex: number, boss: boolean, just: boolean, weak: boolean, rng: Rng?, eventTarget: boolean?): Nakama?
 	local random = rng or defaultRng
 	local skilled = just or weak
+	if eventTarget then
+		if random() >= Config.Event.nakamaChance then
+			return nil
+		end
+		return { area = areaIndex, rarity = Rules.rollRarity(skilled, random), shiny = just and weak and random() < Config.ShinyChance, event = true }
+	end
 	if not boss then
 		local chance = if skilled then Config.SkillNakamaChance else Config.NakamaChance
 		if random() >= chance then
@@ -1038,6 +1155,9 @@ function Rules.nakamaCps(n: Nakama): number
 	if n.shiny then
 		cps *= Config.ShinyMultiplier
 	end
+	if n.event then
+		cps *= Config.Event.cpsBonus
+	end
 	return cps
 end
 
@@ -1047,7 +1167,8 @@ end
 	@return 名前
 ]]
 function Rules.nakamaName(n: Nakama): string
-	local name = Config.Areas[n.area].nakama[n.rarity] or "なかま"
+	local name = if n.event then Config.Event.nakama[n.rarity] else Config.Areas[n.area].nakama[n.rarity]
+	name = name or "なかま"
 	return if n.shiny then "きらきら" .. name else name
 end
 
@@ -1140,6 +1261,222 @@ function Rules.offlineBonus(data: Data, now: number): (number, number)
 end
 
 ---------------------------------------------------------------------------
+-- はじめての人向け
+---------------------------------------------------------------------------
+
+--[[
+	はじめのうちだけダメージを大きくする倍率（最初の数体が一撃で壊れて、気持ちよさがすぐ分かるように）。
+	@param data プレイヤーデータ
+	@return 倍率
+]]
+function Rules.tutorialMultiplier(data: Data): number
+	return if data.breaks < Config.TutorialBreaks then Config.TutorialMultiplier else 1
+end
+
+--[[
+	最初の1体を壊したときに、必ずもらえるなかま。
+	@return なかま
+]]
+function Rules.firstNakama(): Nakama
+	return { area = Config.FirstNakama.area, rarity = Config.FirstNakama.rarity, shiny = false }
+end
+
+---------------------------------------------------------------------------
+-- なかま図鑑
+---------------------------------------------------------------------------
+
+--[[
+	図鑑の見出し（どのなかまか）を表す文字。きらきらは別の見出しにする。
+	@param n なかま
+	@return 見出し（例 "3:2"、"e:1"、"s:3:2"）
+]]
+function Rules.dexKey(n: Nakama): string
+	local key = if n.event then "e:" .. n.rarity else n.area .. ":" .. n.rarity
+	return if n.shiny then "s:" .. key else key
+end
+
+--[[
+	なかまを図鑑に載せる。
+	@param data プレイヤーデータ
+	@param n なかま
+	@return はじめて会ったなら true
+]]
+function Rules.discover(data: Data, n: Nakama): boolean
+	local key = Rules.dexKey(n)
+	if data.dex[key] then
+		return false
+	end
+	data.dex[key] = true
+	return true
+end
+
+--[[
+	図鑑のふつうのなかま（きらきら・祭りを除く）が、いくつ埋まっているか。
+	@param data プレイヤーデータ
+	@return 見つけた数、全部の数
+]]
+function Rules.dexProgress(data: Data): (number, number)
+	local found = 0
+	for area in Config.Areas do
+		for rarity in Config.Rarities do
+			if data.dex[area .. ":" .. rarity] then
+				found += 1
+			end
+		end
+	end
+	return found, #Config.Areas * #Config.Rarities
+end
+
+---------------------------------------------------------------------------
+-- 毎日のごほうび
+---------------------------------------------------------------------------
+
+--[[
+	時刻から「何日目か」を出す（日本時間の0時で切り替わる）。
+	@param now 時刻（os.time）
+	@return 日の番号
+]]
+function Rules.dayNumber(now: number): number
+	return math.floor((now + Config.DayOffsetHours * 3600) / 86400)
+end
+
+--[[
+	今のエリアで、約 minutes 分遊んだぶんのコイン（ごほうびの量の目安）。
+	@param data プレイヤーデータ
+	@param minutes 分
+	@return コイン
+]]
+function Rules.minutesOfCoins(data: Data, minutes: number): number
+	return Rules.coinPackAmount(data, minutes)
+end
+
+--[[
+	ログインボーナスを受け取る。今日まだ受け取っていなければ、連続日数を数えてコインを渡す。
+	@param data プレイヤーデータ
+	@param now 時刻（os.time）
+	@return 渡したコイン（今日はもう受け取っていたら 0）、連続日数
+]]
+function Rules.claimLogin(data: Data, now: number): (number, number)
+	local today = Rules.dayNumber(now)
+	if data.loginDay >= today then
+		return 0, data.streak
+	end
+	data.streak = if data.loginDay == today - 1 then data.streak + 1 else 1
+	data.loginDay = today
+	local minutes = Config.LoginMinutes[math.min(data.streak, #Config.LoginMinutes)]
+	local coins = Rules.minutesOfCoins(data, minutes)
+	data.coins += coins
+	return coins, data.streak
+end
+
+--[[
+	その日のミッション3つ（日付で決まるので、その日は全員同じ）。
+	@param day 日の番号
+	@return ミッションの一覧
+]]
+function Rules.dailyMissions(day: number): { Config.MissionDef }
+	local pool = table.clone(Config.MissionPool)
+	local picked = {}
+	local seed = day
+	for _ = 1, math.min(Config.MissionCount, #pool) do
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		local index = (seed % #pool) + 1
+		table.insert(picked, table.remove(pool, index))
+	end
+	return picked
+end
+
+--[[
+	日付が変わっていたら、ミッションの進み具合を0に戻す。
+	@param data プレイヤーデータ
+	@param now 時刻（os.time）
+	@return 今日のミッション
+]]
+function Rules.ensureMissions(data: Data, now: number): { Config.MissionDef }
+	local today = Rules.dayNumber(now)
+	if data.missionDay ~= today then
+		data.missionDay = today
+		for i = 1, Config.MissionCount do
+			data.missionProgress[i] = 0
+			data.missionDone[i] = false
+		end
+	end
+	return Rules.dailyMissions(today)
+end
+
+--[[
+	ミッションを進める。達成したらその場でコインを渡す。
+	@param data プレイヤーデータ
+	@param kind 何をしたか（"breaks" / "weak" / "just" / "combo" / "nakama" / "boss" / "chain"）
+	@param amount 増やす数（combo のときは「今のコンボ数」）
+	@param now 時刻（os.time）
+	@return 達成したミッション（{ text, coins } の一覧。なければ空）
+]]
+function Rules.addMissionProgress(data: Data, kind: string, amount: number, now: number): { { text: string, coins: number } }
+	local missions = Rules.ensureMissions(data, now)
+	local finished = {}
+	for i, mission in missions do
+		if mission.kind == kind and not data.missionDone[i] then
+			if kind == "combo" then
+				data.missionProgress[i] = math.max(data.missionProgress[i], amount)
+			else
+				data.missionProgress[i] += amount
+			end
+			if data.missionProgress[i] >= mission.goal then
+				data.missionProgress[i] = mission.goal
+				data.missionDone[i] = true
+				local coins = Rules.minutesOfCoins(data, Config.MissionMinutes)
+				data.coins += coins
+				table.insert(finished, { text = mission.text, coins = coins })
+			end
+		end
+	end
+	return finished
+end
+
+---------------------------------------------------------------------------
+-- コード
+---------------------------------------------------------------------------
+
+--[[
+	コードを使う（1人1回、期限つきのものもある）。
+	@param data プレイヤーデータ
+	@param input 入力された文字（大文字・小文字やまわりの空白は気にしない）
+	@param now 時刻（os.time）
+	@return 成功したか、メッセージ、渡したコイン
+]]
+function Rules.redeemCode(data: Data, input: string, now: number): (boolean, string, number)
+	local code = string.upper((string.gsub(input, "%s", "")))
+	local info = Config.Codes[code]
+	if not info then
+		return false, "そのコードは見つかりません", 0
+	end
+	if info.endsAt > 0 and now >= info.endsAt then
+		return false, "そのコードは期限が切れています", 0
+	end
+	if data.codes[code] then
+		return false, "そのコードはもう使いました", 0
+	end
+	data.codes[code] = true
+	local coins = Rules.minutesOfCoins(data, info.minutes)
+	data.coins += coins
+	return true, "コードを使った！", coins
+end
+
+---------------------------------------------------------------------------
+-- 季節のイベント
+---------------------------------------------------------------------------
+
+--[[
+	祭りをやっている最中か。
+	@param now 時刻（os.time）
+	@return やっていれば true
+]]
+function Rules.eventActive(now: number): boolean
+	return now < Config.Event.endsAt
+end
+
+---------------------------------------------------------------------------
 -- 課金の受け取り
 ---------------------------------------------------------------------------
 
@@ -1199,11 +1536,407 @@ return Rules
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="18">
+  <Item class="ServerScriptService" referent="21">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="ModuleScript" referent="19">
+    <Item class="ModuleScript" referent="22">
+      <Properties>
+        <string name="Name">Base</string>
+        <string name="Source"><![CDATA[--!strict
+-- 秘密基地（プレイヤーごとの小さな庭）を作り、稼いでいるなかまをそこで歩き回らせるモジュール。
+-- 基地はエリア1のデッキの後ろに並ぶ（デッキで振り返ると見える）。1サーバーに最大10か所。
+-- なかまは数秒ごとに歩き、ときどき頭の上に「+コイン」を出す（コインは Economy が毎秒渡している。これは見た目）。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Format = require(ReplicatedStorage.Shared.Format)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Followers = require(script.Parent.Followers)
+local Scenery = require(script.Parent.Scenery)
+
+local Base = {}
+
+local PLOT_SIZE = 26
+local GROUND_TOP = -3
+local PLOT_CENTERS = {
+	Vector3.new(-64, 0, 42),
+	Vector3.new(-32, 0, 42),
+	Vector3.new(0, 0, 42),
+	Vector3.new(32, 0, 42),
+	Vector3.new(64, 0, 42),
+	Vector3.new(-64, 0, 74),
+	Vector3.new(-32, 0, 74),
+	Vector3.new(0, 0, 74),
+	Vector3.new(32, 0, 74),
+	Vector3.new(64, 0, 74),
+}
+
+type Plot = { center: Vector3, folder: Folder, sign: TextLabel, pets: Folder, owner: Player? }
+
+local plots: { Plot } = {}
+local ownerPlot: { [Player]: Plot } = {}
+local shownSignature: { [Player]: string } = {}
+
+--[[
+	固定のパーツを作る小さな道具。
+	@param props 設定するプロパティ
+	@return Part
+]]
+local function part(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+--[[
+	基地の土地（芝生・木の柵・小屋・名前の看板）を1か所作る。持ち主がいないときは「空き地」と表示する。
+	@param center 土地の中心（地面の高さは GROUND_TOP）
+	@param index 番号
+	@param parent 置く場所
+	@return 土地
+]]
+local function buildPlot(center: Vector3, index: number, parent: Instance): Plot
+	local folder = Instance.new("Folder")
+	folder.Name = "Plot" .. index
+	folder.Parent = parent
+	local floorY = GROUND_TOP
+	part({ Name = "Lawn", Size = Vector3.new(PLOT_SIZE, 1, PLOT_SIZE), CFrame = CFrame.new(center.X, floorY - 0.5, center.Z), Color = Color3.fromRGB(120, 200, 100), Material = Enum.Material.Grass, Parent = folder })
+	-- 木の柵（デッキ側＝ -Z の真ん中は入り口として空ける）
+	local half = PLOT_SIZE / 2
+	local fence = Color3.fromRGB(230, 200, 150)
+	part({ Name = "Fence", Size = Vector3.new(PLOT_SIZE, 2, 0.5), CFrame = CFrame.new(center.X, floorY + 1, center.Z + half), Color = fence, Material = Enum.Material.Wood, Parent = folder })
+	for _, side in { -1, 1 } do
+		part({ Name = "Fence", Size = Vector3.new(0.5, 2, PLOT_SIZE), CFrame = CFrame.new(center.X + side * half, floorY + 1, center.Z), Color = fence, Material = Enum.Material.Wood, Parent = folder })
+		part({ Name = "Fence", Size = Vector3.new(half - 3, 2, 0.5), CFrame = CFrame.new(center.X + side * (half + 3) / 2, floorY + 1, center.Z - half), Color = fence, Material = Enum.Material.Wood, Parent = folder })
+	end
+	-- 奥の小屋（秘密基地っぽい、トタン屋根の小さな家）
+	Scenery.house(Vector3.new(center.X + 6, floorY, center.Z + 7), Vector3.new(0, 0, -1), 9, 7, 6, false, index, folder)
+	-- 入り口の看板（名前）
+	local board = part({ Name = "NameBoard", Size = Vector3.new(12, 3, 0.4), CFrame = CFrame.new(center.X, floorY + 4.5, center.Z - half - 0.5), Color = Color3.fromRGB(120, 80, 50), Material = Enum.Material.Wood, Parent = folder })
+	part({ Name = "Post", Size = Vector3.new(0.5, 4, 0.5), CFrame = CFrame.new(center.X - 5, floorY + 2, center.Z - half - 0.5), Color = Color3.fromRGB(120, 80, 50), Parent = folder })
+	part({ Name = "Post", Size = Vector3.new(0.5, 4, 0.5), CFrame = CFrame.new(center.X + 5, floorY + 2, center.Z - half - 0.5), Color = Color3.fromRGB(120, 80, 50), Parent = folder })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.PixelsPerStud = 30
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Text = "あき地"
+	label.Parent = gui
+	local pets = Instance.new("Folder")
+	pets.Name = "Nakama"
+	pets.Parent = folder
+	return { center = Vector3.new(center.X, floorY, center.Z), folder = folder, sign = label, pets = pets, owner = nil }
+end
+
+--[[
+	基地の中の、なかまが歩ける場所をランダムに1つ選ぶ。
+	@param plot 土地
+	@return 地面の上の点
+]]
+local function randomSpot(plot: Plot): Vector3
+	local range = PLOT_SIZE / 2 - 3
+	return plot.center + Vector3.new((math.random() * 2 - 1) * range, 0, (math.random() * 2 - 1) * range)
+end
+
+--[[
+	なかまの頭の上に「+コイン」を浮かべる（見た目だけ）。
+	@param body なかまの体
+	@param text 文字
+]]
+local function popCoins(body: BasePart, text: string)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(110, 30)
+	gui.StudsOffset = Vector3.new(0, 2.5, 0)
+	gui.MaxDistance = 80
+	gui.Parent = body
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 210, 60)
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.Parent = gui
+	TweenService:Create(gui, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 5, 0) }):Play()
+	TweenService:Create(label, TweenInfo.new(1.2), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(1.3, function()
+		gui:Destroy()
+	end)
+end
+
+--[[
+	基地のなかまを、今の秘密基地の顔ぶれに作り直す（顔ぶれが変わったときだけ）。
+	@param player プレイヤー
+]]
+local function refresh(player: Player)
+	local plot = ownerPlot[player]
+	local data = PlayerData.get(player)
+	if not plot or not data then
+		return
+	end
+	local list = Rules.base(data)
+	local parts = {}
+	for _, n in list do
+		table.insert(parts, Rules.dexKey(n))
+	end
+	local signature = table.concat(parts, ",")
+	if shownSignature[player] == signature then
+		return
+	end
+	shownSignature[player] = signature
+	plot.pets:ClearAllChildren()
+	for _, n in list do
+		local body = Followers.makeModel(n)
+		body.Anchored = true
+		local spot = randomSpot(plot)
+		body.CFrame = CFrame.new(spot + Vector3.new(0, body.Size.Y / 2 + 0.3, 0))
+		body:SetAttribute("Cps", Rules.nakamaCps(n) * Rules.coinMultiplier(data))
+		body.Parent = plot.pets
+	end
+end
+
+--[[
+	基地のなかまを、少しずつ歩かせ続ける（全部の基地をまとめて動かす）。
+]]
+local function wanderLoop()
+	while true do
+		task.wait(2)
+		for _, plot in plots do
+			for _, body in plot.pets:GetChildren() do
+				if body:IsA("BasePart") and math.random() < 0.6 then
+					local target = randomSpot(plot) + Vector3.new(0, body.Size.Y / 2 + 0.3, 0)
+					local look = CFrame.lookAt(body.Position, Vector3.new(target.X, body.Position.Y, target.Z))
+					body.CFrame = look
+					TweenService:Create(body, TweenInfo.new(1.6, Enum.EasingStyle.Sine), { CFrame = CFrame.new(target) * look.Rotation }):Play()
+					if math.random() < 0.35 then
+						local cps = body:GetAttribute("Cps")
+						if type(cps) == "number" then
+							popCoins(body, "+" .. Format.number(cps * 5))
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+--[[
+	プレイヤーの基地に入る場所（入り口の前で、基地の方を向く）。
+	@param player プレイヤー
+	@return CFrame（基地を持っていなければ nil）
+]]
+function Base.standCFrame(player: Player): CFrame?
+	local plot = ownerPlot[player]
+	if not plot then
+		return nil
+	end
+	local p = plot.center + Vector3.new(0, 4, -PLOT_SIZE / 2 - 4)
+	return CFrame.lookAt(p, p + Vector3.new(0, 0, 1))
+end
+
+--[[
+	基地の土地を並べ、参加・退出・なかまの変化を見張る。サーバー起動時に1回だけ呼ぶ。
+]]
+function Base.start()
+	local root = Instance.new("Folder")
+	root.Name = "SecretBases"
+	root.Parent = workspace
+	for i, center in PLOT_CENTERS do
+		plots[i] = buildPlot(center, i, root)
+	end
+	PlayerData.loaded.Event:Connect(function(player: Player)
+		for _, plot in plots do
+			if not plot.owner then
+				plot.owner = player
+				ownerPlot[player] = plot
+				plot.sign.Text = player.DisplayName .. "の秘密基地"
+				refresh(player)
+				return
+			end
+		end
+	end)
+	PlayerData.nakamaChanged.Event:Connect(refresh)
+	Players.PlayerRemoving:Connect(function(player)
+		local plot = ownerPlot[player]
+		if plot then
+			plot.owner = nil
+			plot.sign.Text = "あき地"
+			plot.pets:ClearAllChildren()
+		end
+		ownerPlot[player] = nil
+		shownSignature[player] = nil
+	end)
+	task.spawn(wanderLoop)
+end
+
+return Base
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="23">
+      <Properties>
+        <string name="Name">Daily</string>
+        <string name="Source"><![CDATA[--!strict
+-- 毎日のごほうび（ログインボーナス・今日のミッション）と、コード、なかま図鑑の送信を担当するモジュール。
+-- 計算は Rules に任せ、ここはデータの読み書きと画面への知らせだけを行う。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Format = require(ReplicatedStorage.Shared.Format)
+local Rules = require(ReplicatedStorage.Shared.Rules)
+local PlayerData = require(script.Parent.PlayerData)
+local Remotes = ReplicatedStorage.Remotes
+
+local Daily = {}
+
+local pendingSend: { [Player]: boolean } = {}
+
+--[[
+	今日のミッションと連続ログイン日数を、画面へ送る。
+	@param player プレイヤー
+	@param loginCoins 今もらったログインボーナス（もらっていなければ nil）
+]]
+function Daily.send(player: Player, loginCoins: number?)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local missions = Rules.ensureMissions(data, os.time())
+	local list = {}
+	for i, mission in missions do
+		table.insert(list, { text = mission.text, goal = mission.goal, progress = data.missionProgress[i], done = data.missionDone[i] })
+	end
+	Remotes.DailyUpdated:FireClient(player, { streak = data.streak, missions = list, loginCoins = loginCoins })
+end
+
+--[[
+	図鑑に載っているなかまの見出しの一覧を、画面へ送る。
+	@param player プレイヤー
+]]
+function Daily.sendDex(player: Player)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local keys = {}
+	for key in data.dex do
+		table.insert(keys, key)
+	end
+	Remotes.DexUpdated:FireClient(player, keys)
+end
+
+--[[
+	ミッションを進める。達成したらコインを渡して知らせる。
+	@param player プレイヤー
+	@param kind 何をしたか
+	@param amount 増やす数（combo は今のコンボ数）
+]]
+function Daily.progress(player: Player, kind: string, amount: number)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local finished = Rules.addMissionProgress(data, kind, amount, os.time())
+	for _, mission in finished do
+		Remotes.Notify:FireClient(player, string.format("ミッション達成！「%s」 +%s コイン", mission.text, Format.number(mission.coins)))
+	end
+	if #finished > 0 then
+		PlayerData.sync(player)
+	end
+	-- 1回壊すたびに何種類も進むので、送るのは少しまとめてから（0.3秒に1回まで）
+	if not pendingSend[player] then
+		pendingSend[player] = true
+		task.delay(0.3, function()
+			pendingSend[player] = nil
+			if player.Parent then
+				Daily.send(player)
+			end
+		end)
+	end
+end
+
+--[[
+	ログインボーナスを確かめて、今日まだなら渡す。
+	@param player プレイヤー
+]]
+local function checkLogin(player: Player)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local coins = Rules.claimLogin(data, os.time())
+	if coins > 0 then
+		PlayerData.sync(player)
+		Daily.send(player, coins)
+	end
+end
+
+--[[
+	コードを使う（画面のコード入力から呼ばれる）。
+	@param player プレイヤー
+	@param input 入力された文字
+	@return 成功したか、メッセージ
+]]
+local function redeem(player: Player, input: any): (boolean, string)
+	local data = PlayerData.get(player)
+	if not data or type(input) ~= "string" or #input > 40 then
+		return false, "コードを入れてね"
+	end
+	local ok, message, coins = Rules.redeemCode(data, input, os.time())
+	if ok then
+		PlayerData.sync(player)
+		return true, string.format("%s +%s コイン", message, Format.number(coins))
+	end
+	return false, message
+end
+
+--[[
+	読み込み・コード・日付の変わり目をつなぐ。サーバー起動時に1回だけ呼ぶ。
+]]
+function Daily.start()
+	PlayerData.loaded.Event:Connect(function(player: Player)
+		Daily.sendDex(player)
+		Daily.send(player)
+		checkLogin(player)
+	end)
+	Remotes.RedeemCode.OnServerInvoke = redeem
+	-- 遊んでいる間に日付が変わった人にも、ログインボーナスと新しいミッションを
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			for _, player in Players:GetPlayers() do
+				local data = PlayerData.get(player)
+				if data and data.loginDay < Rules.dayNumber(os.time()) then
+					checkLogin(player)
+					Daily.send(player)
+				end
+			end
+		end
+	end)
+end
+
+return Daily
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="24">
       <Properties>
         <string name="Name">Economy</string>
         <string name="Source"><![CDATA[--!strict
@@ -1239,13 +1972,13 @@ return Economy
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="20">
+    <Item class="ModuleScript" referent="25">
       <Properties>
         <string name="Name">Followers</string>
         <string name="Source"><![CDATA[--!strict
 -- 秘密基地の強いなかま（上位 Config.FollowNakama 匹）を、プレイヤーの横について歩かせる。
 -- 見た目はパーツを組み合わせて作る（モデルを用意しなくても動く）。
--- 本物の3Dモデルに差し替えたいときは、makePetModel の中身を「モデルを複製する」処理に変えればよい。
+-- 本物の3Dモデルに差し替えたいときは、Followers.makeModel の中身を「モデルを複製する」処理に変えればよい。
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1325,7 +2058,7 @@ end
 	@param pet アワっこ
 	@return 体のパーツ（目などはこの子として付く）
 ]]
-local function makePetModel(pet: Rules.Nakama): BasePart
+function Followers.makeModel(pet: Rules.Nakama): BasePart
 	local size = 1.2 + pet.rarity * 0.25
 	local body = Instance.new("Part")
 	body.Name = "Pet"
@@ -1464,7 +2197,7 @@ local function refresh(player: Player, force: boolean?)
 			break
 		end
 		local offset = OFFSETS[i] or Vector3.new(-4.5 - i, 1, -i)
-		local body = makePetModel(pet)
+		local body = Followers.makeModel(pet)
 		body.CFrame = root.CFrame * CFrame.new(offset)
 		body.Parent = folder
 		follow(body, root, offset)
@@ -1503,7 +2236,7 @@ return Followers
 ]]></string>
       </Properties>
     </Item>
-    <Item class="Script" referent="21">
+    <Item class="Script" referent="26">
       <Properties>
         <string name="Name">Main</string>
         <token name="RunContext">0</token>
@@ -1519,6 +2252,8 @@ local Slingshot = require(script.Parent.Slingshot)
 local Monetization = require(script.Parent.Monetization)
 local Followers = require(script.Parent.Followers)
 local Economy = require(script.Parent.Economy)
+local Daily = require(script.Parent.Daily)
+local Base = require(script.Parent.Base)
 
 World.build()
 TargetService.start() -- 町ができてから相手を並べる
@@ -1528,11 +2263,13 @@ Slingshot.start()
 Monetization.start()
 Followers.start()
 Economy.start()
+Daily.start()
+Base.start()
 PlayerData.start() -- 最後に読み込みを始める（ほかの準備ができてからプレイヤーを受け入れる）
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="22">
+    <Item class="ModuleScript" referent="27">
       <Properties>
         <string name="Name">Monetization</string>
         <string name="Source"><![CDATA[--!strict
@@ -1670,7 +2407,7 @@ return Monetization
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="23">
+    <Item class="ModuleScript" referent="28">
       <Properties>
         <string name="Name">PlayerData</string>
         <string name="Source"><![CDATA[--!strict
@@ -2032,7 +2769,7 @@ return PlayerData
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="24">
+    <Item class="ModuleScript" referent="29">
       <Properties>
         <string name="Name">Scenery</string>
         <string name="Source"><![CDATA[--!strict
@@ -2129,7 +2866,7 @@ local NOREN = { Color3.fromRGB(40, 70, 140), Color3.fromRGB(180, 40, 40), Color3
 	@param seed 色や看板を選ぶための番号
 	@param parent 置く場所
 ]]
-local function house(base: Vector3, front: Vector3, w: number, d: number, h: number, shop: boolean, seed: number, parent: Instance)
+function Scenery.house(base: Vector3, front: Vector3, w: number, d: number, h: number, shop: boolean, seed: number, parent: Instance)
 	local look = CFrame.lookAt(base, base + front) -- -Z が正面
 	local wall = WALLS[(seed % #WALLS) + 1]
 	local roof = ROOFS[(seed % #ROOFS) + 1]
@@ -2158,7 +2895,7 @@ end
 	@param scale 大きさ
 	@param parent 置く場所
 ]]
-local function tree(base: Vector3, scale: number, parent: Instance)
+function Scenery.tree(base: Vector3, scale: number, parent: Instance)
 	local trunkH = 6 * scale
 	part({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(trunkH, 1.4 * scale, 1.4 * scale), CFrame = CFrame.new(base + Vector3.new(0, trunkH / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 85, 55), Material = Enum.Material.Wood, Parent = parent })
 	for i, offset in { Vector3.new(0, 0, 0), Vector3.new(1.6, -0.8, 0.6), Vector3.new(-1.4, -0.6, -0.8) } do
@@ -2228,13 +2965,13 @@ end
 local function landmark(index: number, at: Vector3, parent: Instance)
 	if index == 1 then
 		-- 空き地の大きな木と、積んだ土管
-		tree(at, 3.2, parent)
+		Scenery.tree(at, 3.2, parent)
 		for i, offset in { Vector3.new(-16, 3, 6), Vector3.new(-9, 3, 6), Vector3.new(-12.5, 9, 6) } do
 			part({ Name = "Dokan" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(14, 6.5, 6.5), CFrame = CFrame.new(at + offset) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.Concrete, Parent = parent })
 		end
 	elseif index == 2 then
 		-- 大きな駄菓子屋
-		house(at, Vector3.new(0, 0, 1), 44, 18, 20, true, 0, parent)
+		Scenery.house(at, Vector3.new(0, 0, 1), 44, 18, 20, true, 0, parent)
 		local sign = part({ Name = "BigSign", Size = Vector3.new(30, 6, 1), CFrame = CFrame.new(at + Vector3.new(0, 25, 10)), Color = Color3.fromRGB(240, 220, 90), Parent = parent })
 		write(sign, Enum.NormalId.Back, "だがしや", Color3.fromRGB(200, 50, 50))
 	elseif index == 3 then
@@ -2338,7 +3075,7 @@ function Scenery.decorateArea(index: number, origin: Vector3, parent: Instance)
 			seed += 1
 			local w = 14 + (seed % 3) * 2
 			local h = 10 + (seed % 4) * 2
-			house(outer + Vector3.new(side * 58, 0, z), Vector3.new(-side, 0, 0), w, 12, h, seed % 2 == 0, seed, folder)
+			Scenery.house(outer + Vector3.new(side * 58, 0, z), Vector3.new(-side, 0, 0), w, 12, h, seed % 2 == 0, seed, folder)
 		end
 	end
 
@@ -2360,11 +3097,48 @@ function Scenery.decorateArea(index: number, origin: Vector3, parent: Instance)
 	end
 
 	-- デッキの両わきの木
-	tree(ground + Vector3.new(-34, 0, 10), 1.2, folder)
-	tree(ground + Vector3.new(34, 0, 12), 1.1, folder)
+	Scenery.tree(ground + Vector3.new(-34, 0, 10), 1.2, folder)
+	Scenery.tree(ground + Vector3.new(34, 0, 12), 1.1, folder)
 
 	-- ボスの奥の大きな目印
 	landmark(index, outer + Vector3.new(0, 0, -168), folder)
+end
+
+--[[
+	冬の祭りの飾り：降る雪と、デッキの横のクリスマスツリー（祭りの期間だけ呼ばれる）。
+	@param origin エリアのデッキの中心
+	@param parent 置く場所
+]]
+function Scenery.winter(origin: Vector3, parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Winter"
+	folder.Parent = parent
+	-- 雪：壊し場の上の、見えない板から降らせる
+	local cloud = part({ Name = "SnowCloud", Size = Vector3.new(90, 1, 150), CFrame = CFrame.new(origin + Vector3.new(0, 40, -60)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = folder })
+	local snow = Instance.new("ParticleEmitter")
+	snow.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	snow.Size = NumberSequence.new(0.35)
+	snow.Lifetime = NumberRange.new(8, 10)
+	snow.Rate = 40
+	snow.Speed = NumberRange.new(4, 6)
+	snow.EmissionDirection = Enum.NormalId.Bottom
+	snow.SpreadAngle = Vector2.new(15, 15)
+	snow.LightEmission = 0.3
+	snow.Parent = cloud
+	-- クリスマスツリー（重ねた円柱の木、光る飾り玉、てっぺんの星）
+	local base = Vector3.new(origin.X + 22, GROUND_TOP, origin.Z + 14)
+	part({ Name = "TreeTrunk", Size = Vector3.new(1.5, 3, 1.5), CFrame = CFrame.new(base + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(110, 75, 50), Material = Enum.Material.Wood, Parent = folder })
+	for i = 0, 3 do
+		local r = 9 - i * 2
+		part({ Name = "TreeLayer", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, r, r), CFrame = CFrame.new(base + Vector3.new(0, 4 + i * 2.8, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(40, 130, 70), Material = Enum.Material.Grass, Parent = folder })
+	end
+	for i = 1, 12 do
+		local angle = i * 2.4
+		local y = 3.5 + (i % 4) * 2.8
+		local radius = (9 - (i % 4) * 2) / 2 + 0.2
+		part({ Name = "Ornament", Shape = Enum.PartType.Ball, Size = Vector3.new(0.8, 0.8, 0.8), Position = base + Vector3.new(math.cos(angle) * radius, y, math.sin(angle) * radius), Color = FLAG_COLORS[(i % #FLAG_COLORS) + 1], Material = Enum.Material.Neon, CanCollide = false, Parent = folder })
+	end
+	part({ Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.8, 1.8), Position = base + Vector3.new(0, 15.5, 0), Color = Color3.fromRGB(255, 220, 60), Material = Enum.Material.Neon, CanCollide = false, Parent = folder })
 end
 
 --[[
@@ -2384,7 +3158,7 @@ return Scenery
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="25">
+    <Item class="ModuleScript" referent="30">
       <Properties>
         <string name="Name">Shop</string>
         <string name="Source"><![CDATA[--!strict
@@ -2398,6 +3172,7 @@ local Rules = require(ReplicatedStorage.Shared.Rules)
 local PlayerData = require(script.Parent.PlayerData)
 local Slingshot = require(script.Parent.Slingshot)
 local World = require(script.Parent.World)
+local Base = require(script.Parent.Base)
 local Remotes = ReplicatedStorage.Remotes
 
 local Shop = {}
@@ -2437,16 +3212,28 @@ local function buy(player: Player, kind: any): (boolean, string)
 end
 
 --[[
-	エリアへ移動する（開いているエリアだけ）。
+	エリアへ移動する（開いているエリアだけ）。0 なら自分の秘密基地へ。
 	@param player プレイヤー
-	@param areaIndex 行きたいエリア
+	@param areaIndex 行きたいエリア（0 = 秘密基地）
 	@return 成功したか、メッセージ
 ]]
 local function teleport(player: Player, areaIndex: any): (boolean, string)
 	local data = PlayerData.get(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not data or not root or type(areaIndex) ~= "number" or not Config.Areas[areaIndex] then
+	if not data or not root or type(areaIndex) ~= "number" then
+		return false, "移動できません"
+	end
+	if areaIndex == 0 then
+		-- 0 は自分の秘密基地
+		local stand = Base.standCFrame(player)
+		if not stand then
+			return false, "秘密基地の土地がいっぱいです"
+		end
+		(character :: Model):PivotTo(stand)
+		return true, "秘密基地"
+	end
+	if not Config.Areas[areaIndex] then
 		return false, "移動できません"
 	end
 	if areaIndex > data.unlocked then
@@ -2468,7 +3255,7 @@ return Shop
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="26">
+    <Item class="ModuleScript" referent="31">
       <Properties>
         <string name="Name">ShotService</string>
         <string name="Source"><![CDATA[--!strict
@@ -2483,6 +3270,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local PlayerData = require(script.Parent.PlayerData)
+local Daily = require(script.Parent.Daily)
 local TargetService = require(script.Parent.TargetService)
 local Followers = require(script.Parent.Followers)
 local Remotes = ReplicatedStorage.Remotes
@@ -2609,6 +3397,14 @@ local function onShoot(player: Player, aim: any, clientHeld: any)
 			Remotes.ShotResult:FireClient(player, { kind = "kakin", position = hit.Position, need = need.name })
 			return
 		end
+		-- はじめのうちは大きなダメージ（最初の豆腐が一撃で壊れる）
+		damage *= Rules.tutorialMultiplier(data)
+		if weak then
+			Daily.progress(player, "weak", 1)
+		end
+		if just then
+			Daily.progress(player, "just", 1)
+		end
 		local broke = TargetService.damage(target, player, damage, just, weak)
 		Remotes.ShotResult:FireClient(player, {
 			kind = "hit",
@@ -2638,7 +3434,7 @@ return ShotService
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="27">
+    <Item class="ModuleScript" referent="32">
       <Properties>
         <string name="Name">Slingshot</string>
         <string name="Source"><![CDATA[--!strict
@@ -2765,7 +3561,7 @@ return Slingshot
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="28">
+    <Item class="ModuleScript" referent="33">
       <Properties>
         <string name="Name">TargetService</string>
         <string name="Source"><![CDATA[--!strict
@@ -2779,6 +3575,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local World = require(script.Parent.World)
 local PlayerData = require(script.Parent.PlayerData)
+local Daily = require(script.Parent.Daily)
 local Remotes = ReplicatedStorage.Remotes
 
 local TargetService = {}
@@ -2795,6 +3592,7 @@ type Target = {
 	hp: number,
 	maxHp: number,
 	slot: number, -- 置き場の番号（ボスは 0）
+	event: boolean, -- 祭りの相手（限定なかまが出る）
 	damageBy: { [Player]: number },
 	bar: Frame,
 }
@@ -2895,7 +3693,9 @@ end
 local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): Target
 	local area = Config.Areas[areaIndex]
 	local boss = slotIndex == 0
-	local kind = if boss then area.boss else area.targets[math.random(1, #area.targets)]
+	-- 祭りの期間中は、ふつうの置き場にときどき祭りの相手（雪だるま・プレゼント）が出る
+	local event = not boss and Rules.eventActive(os.time()) and math.random() < Config.Event.spawnChance
+	local kind = if boss then area.boss elseif event then Config.Event.targets[math.random(1, #Config.Event.targets)] else area.targets[math.random(1, #area.targets)]
 	local size, turn, height, front = shapeOf(kind, 1)
 	local center = base.Position + Vector3.new(0, height / 2, 0)
 
@@ -2934,6 +3734,14 @@ local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): 
 	light.Brightness = 2
 	light.Parent = weak
 
+	if event then
+		-- 祭りの相手の目印：金色のリボンと、キラキラ
+		part({ Name = "Ribbon", Size = Vector3.new(size.X + 0.1, size.Y * 0.18, size.Z + 0.1), CFrame = CFrame.new(center), Color = Color3.fromRGB(255, 210, 60), Material = Enum.Material.Foil, CanCollide = false, Parent = model })
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = Color3.fromRGB(255, 230, 120)
+		sparkles.Parent = body
+	end
+
 	local maxHp = Rules.targetHp(areaIndex, boss)
 	local bar = addHealthBar(body, height, boss, kind.name)
 	model:SetAttribute("TargetId", nextId)
@@ -2951,6 +3759,7 @@ local function spawnTarget(areaIndex: number, slotIndex: number, base: CFrame): 
 		hp = maxHp,
 		maxHp = maxHp,
 		slot = slotIndex,
+		event = event,
 		damageBy = {},
 		bar = bar,
 	}
@@ -3007,12 +3816,14 @@ end
 	@param target 壊れた相手
 	@param just とどめがジャストだったか（とどめを刺した本人だけ）
 	@param weak とどめが弱点だったか（とどめを刺した本人だけ）
+	@param chain 連鎖崩れで壊れたか
 ]]
-local function reward(player: Player, target: Target, just: boolean, weak: boolean)
+local function reward(player: Player, target: Target, just: boolean, weak: boolean, chain: boolean)
 	local data = PlayerData.get(player)
 	if not data then
 		return
 	end
+	local firstBreak = data.breaks == 0
 	local skilled = just or weak
 	local coins = Rules.breakCoins(data, target.area, target.boss, skilled)
 	data.coins += coins
@@ -3024,11 +3835,26 @@ local function reward(player: Player, target: Target, just: boolean, weak: boole
 		data.bestCombo = combo
 	end
 
-	local nakama = Rules.rollNakama(target.area, target.boss, just, weak)
+	-- いちばん最初の1体からは、必ずなかまが出る（はじめての人に「集める楽しさ」をすぐ見せる）
+	local nakama = if firstBreak then Rules.firstNakama() else Rules.rollNakama(target.area, target.boss, just, weak, nil, target.event)
 	local nakamaInfo = nil
 	if nakama then
 		Rules.addNakama(data, nakama)
-		nakamaInfo = { name = Rules.nakamaName(nakama), rarity = nakama.rarity, shiny = nakama.shiny, cps = Rules.nakamaCps(nakama) }
+		local firstTime = Rules.discover(data, nakama)
+		local bonus = if firstTime then Rules.minutesOfCoins(data, Config.DexBonusMinutes) else 0
+		data.coins += bonus
+		nakamaInfo = {
+			name = Rules.nakamaName(nakama),
+			rarity = nakama.rarity,
+			shiny = nakama.shiny,
+			event = nakama.event == true,
+			cps = Rules.nakamaCps(nakama),
+			firstTime = firstTime,
+			bonus = bonus,
+		}
+		if firstTime then
+			Daily.sendDex(player)
+		end
 	end
 
 	local unlocked = nil
@@ -3040,6 +3866,18 @@ local function reward(player: Player, target: Target, just: boolean, weak: boole
 	if nakama then
 		PlayerData.sendNakama(player)
 	end
+	-- 今日のミッションを進める
+	Daily.progress(player, "breaks", 1)
+	Daily.progress(player, "combo", combo)
+	if nakama then
+		Daily.progress(player, "nakama", 1)
+	end
+	if target.boss then
+		Daily.progress(player, "boss", 1)
+	end
+	if chain then
+		Daily.progress(player, "chain", 1)
+	end
 	Remotes.Reward:FireClient(player, {
 		coins = coins,
 		combo = combo,
@@ -3050,6 +3888,7 @@ local function reward(player: Player, target: Target, just: boolean, weak: boole
 		unlocked = unlocked,
 		unlockedName = if unlocked then Config.Areas[unlocked].name else nil,
 		position = target.body.Position,
+		tutorial = firstBreak,
 	})
 end
 
@@ -3059,8 +3898,9 @@ end
 	@param killer とどめを刺したプレイヤー
 	@param just とどめがジャストだったか
 	@param weak とどめが弱点だったか
+	@param chain 連鎖崩れで壊れたか
 ]]
-local function breakTarget(target: Target, killer: Player?, just: boolean, weak: boolean)
+local function breakTarget(target: Target, killer: Player?, just: boolean, weak: boolean, chain: boolean)
 	if not targets[target.id] then
 		return
 	end
@@ -3071,13 +3911,13 @@ local function breakTarget(target: Target, killer: Player?, just: boolean, weak:
 		-- ボスは、十分にダメージを与えた全員が倒したことになる
 		for player, dealt in target.damageBy do
 			if player.Parent and dealt >= target.maxHp * BOSS_SHARE then
-				reward(player, target, player == killer and just, player == killer and weak)
+				reward(player, target, player == killer and just, player == killer and weak, false)
 			end
 		end
 		local name = if killer then killer.DisplayName else "みんな"
 		Remotes.Notify:FireAllClients(string.format("%s たちが ボス「%s」を元に戻した！", name, target.kind.name))
 	elseif killer and killer.Parent then
-		reward(killer, target, just, weak)
+		reward(killer, target, just, weak, chain)
 	end
 
 	local size, turn = shapeOf(target.kind, 1)
@@ -3099,7 +3939,7 @@ local function breakTarget(target: Target, killer: Player?, just: boolean, weak:
 				local above = bySlot[target.area .. ":" .. i]
 				if above then
 					task.delay(0.15, function()
-						TargetService.damage(above, killer, above.maxHp * Config.ChainDamage, false, false)
+						TargetService.damage(above, killer, above.maxHp * Config.ChainDamage, false, false, true)
 					end)
 				end
 			end
@@ -3123,9 +3963,10 @@ end
 	@param amount ダメージ
 	@param just ジャストだったか
 	@param weak 弱点だったか
+	@param chain 連鎖崩れのダメージなら true
 	@return 壊れたら true
 ]]
-function TargetService.damage(target: Target, player: Player?, amount: number, just: boolean, weak: boolean): boolean
+function TargetService.damage(target: Target, player: Player?, amount: number, just: boolean, weak: boolean, chain: boolean?): boolean
 	if not targets[target.id] or amount <= 0 then
 		return false
 	end
@@ -3135,7 +3976,7 @@ function TargetService.damage(target: Target, player: Player?, amount: number, j
 	end
 	target.bar.Size = UDim2.fromScale(math.clamp(target.hp / target.maxHp, 0, 1), 1)
 	if target.hp <= 0 then
-		breakTarget(target, player, just, weak)
+		breakTarget(target, player, just, weak, chain == true)
 		return true
 	end
 	return false
@@ -3199,7 +4040,7 @@ return TargetService
 ]]></string>
       </Properties>
     </Item>
-    <Item class="ModuleScript" referent="29">
+    <Item class="ModuleScript" referent="34">
       <Properties>
         <string name="Name">World</string>
         <string name="Source"><![CDATA[--!strict
@@ -3210,6 +4051,7 @@ return TargetService
 local Lighting = game:GetService("Lighting")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Rules = require(game:GetService("ReplicatedStorage").Shared.Rules)
 local Scenery = require(script.Parent.Scenery)
 
 local World = {}
@@ -3398,8 +4240,11 @@ local function buildArea(index: number, parent: Instance)
 			Parent = folder,
 		})
 	end
-	-- 家並み・電柱・旗・大きな目印などの飾り
+	-- 家並み・電柱・旗・大きな目印などの飾り（祭りの期間は雪とツリーも）
 	Scenery.decorateArea(index, origin, folder)
+	if Rules.eventActive(os.time()) then
+		Scenery.winter(origin, folder)
+	end
 
 	-- エリア1だけ、空き地らしく土管を3本積む
 	if index == 1 then
@@ -3481,15 +4326,15 @@ return World
       </Properties>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="30">
+  <Item class="StarterPlayer" referent="35">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="31">
+    <Item class="StarterPlayerScripts" referent="36">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">Effects</string>
           <string name="Source"><![CDATA[--!strict
@@ -3949,7 +4794,7 @@ return Effects
 ]]></string>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="33">
+      <Item class="LocalScript" referent="38">
         <Properties>
           <string name="Name">Main</string>
           <string name="Source"><![CDATA[--!strict
@@ -3972,6 +4817,7 @@ local Effects = require(script.Parent:WaitForChild("Effects"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local SoundTester = require(script.Parent:WaitForChild("SoundTester"))
 local PullPose = require(script.Parent:WaitForChild("PullPose"))
+local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 
 local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {
@@ -3985,6 +4831,9 @@ local Remotes = {
 	Notify = RemotesFolder:WaitForChild("Notify") :: RemoteEvent,
 	Buy = RemotesFolder:WaitForChild("Buy") :: RemoteFunction,
 	Teleport = RemotesFolder:WaitForChild("Teleport") :: RemoteFunction,
+	DailyUpdated = RemotesFolder:WaitForChild("DailyUpdated") :: RemoteEvent,
+	DexUpdated = RemotesFolder:WaitForChild("DexUpdated") :: RemoteEvent,
+	RedeemCode = RemotesFolder:WaitForChild("RedeemCode") :: RemoteFunction,
 }
 
 local player = Players.LocalPlayer
@@ -4466,6 +5315,61 @@ for i, row in refs.areaRows do
 	end)
 end
 
+-- 秘密基地へ行く
+refs.baseButton.Activated:Connect(function()
+	Ui.pop(refs.baseButton)
+	local ok, message = Remotes.Teleport:InvokeServer(0)
+	if ok then
+		openPanel("nakama")
+		Sounds.play("area")
+		Effects.banner("秘密基地", Color3.fromRGB(120, 220, 120), "main", 1)
+	else
+		Ui.toast(refs, message)
+	end
+end)
+
+-- コードを使う
+refs.codeButton.Activated:Connect(function()
+	Ui.pop(refs.codeButton)
+	local ok, message = Remotes.RedeemCode:InvokeServer(refs.codeBox.Text)
+	if ok then
+		Sounds.play("buy")
+		Effects.confetti(40)
+		refs.codeBox.Text = ""
+		Ui.toast(refs, message, Color3.fromRGB(240, 170, 40))
+	else
+		Ui.toast(refs, message)
+	end
+end)
+
+--[[
+	図鑑のマスを描き直す。
+	@param keys 会ったことのあるなかまの見出しの一覧
+]]
+local function renderDex(keys: { string })
+	local found: { [string]: boolean } = {}
+	for _, key in keys do
+		found[key] = true
+	end
+	local count = 0
+	for key, cell in refs.dexCells do
+		local a, r = string.match(key, "^(%w+):(%d+)$")
+		local rarity = tonumber(r) or 1
+		local name = if a == "e" then Config.Event.nakama[rarity] else Config.Areas[tonumber(a) or 1].nakama[rarity]
+		if found[key] then
+			cell.Text = (if found["s:" .. key] then "✨" else "") .. name
+			cell.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			if a ~= "e" then
+				count += 1
+			end
+		else
+			cell.Text = "？？？"
+			cell.BackgroundColor3 = Color3.fromRGB(225, 225, 232)
+		end
+	end
+	refs.dexTitle.Text = string.format("見つけたなかま %d / %d", count, #Config.Areas * #Config.Rarities)
+end
+
 -- BGM のオン・オフ（効果音は鳴ったまま）
 local musicOn = true
 refs.musicToggle.Activated:Connect(function()
@@ -4534,8 +5438,19 @@ Remotes.Reward.OnClientEvent:Connect(function(info: { [string]: any })
 		local n = info.nakama
 		local rarity = Config.Rarities[n.rarity]
 		Sounds.play("nakama")
-		Effects.banner(string.format("なかま「%s」！", n.name), rarity.color, "main", 1.1)
+		if info.tutorial then
+			Effects.banner("やった！ はじめてのなかま！", GOLD, "main", 1.8)
+			Effects.confetti(60)
+		else
+			Effects.banner(string.format("なかま「%s」！", n.name), rarity.color, "main", 1.1)
+		end
 		Ui.toast(refs, string.format("%s（%s）が秘密基地に来た！ +%s/秒", n.name, rarity.name, Format.number(n.cps)), rarity.color)
+		if n.firstTime then
+			Effects.banner("はじめて会った！ 図鑑に登録", Color3.fromRGB(120, 230, 230), "sub", 1.4)
+			if n.bonus > 0 then
+				Ui.toast(refs, string.format("図鑑ボーナス +%s コイン", Format.number(n.bonus)), Color3.fromRGB(40, 170, 170))
+			end
+		end
 		if n.rarity >= 3 or n.shiny then
 			Effects.beam(info.position, rarity.color)
 			Effects.confetti(50)
@@ -4559,6 +5474,26 @@ Remotes.NakamaUpdated.OnClientEvent:Connect(function(list: { any })
 	Ui.renderNakama(refs, list)
 	refs.nakamaTitle.Text = string.format("一緒に稼ぐ %d / %d　（なかま全部 %d）", #list, player:GetAttribute("BaseSlots") or Config.BaseSlots, player:GetAttribute("NakamaCount") or #list)
 end)
+
+Remotes.DailyUpdated.OnClientEvent:Connect(function(info: { [string]: any })
+	refs.streakLabel.Text = string.format("連続ログイン %d日目", math.max(info.streak, 1))
+	for i, row in refs.missionRows do
+		local mission = info.missions[i]
+		if mission then
+			row.label.Text = mission.text
+			row.fill.Size = UDim2.fromScale(math.clamp(mission.progress / mission.goal, 0, 1), 1)
+			row.state.Text = if mission.done then "達成！" else string.format("%d/%d", mission.progress, mission.goal)
+			row.state.TextColor3 = if mission.done then Color3.fromRGB(70, 170, 80) else Color3.fromRGB(110, 110, 130)
+		end
+	end
+	if info.loginCoins then
+		Sounds.play("buy")
+		Effects.banner(string.format("ログインボーナス %d日目！", info.streak), GOLD, "main", 1.6)
+		Ui.toast(refs, string.format("ログインボーナス +%s コイン（明日も来ると増えるよ）", Format.number(info.loginCoins)), Color3.fromRGB(240, 170, 40))
+	end
+end)
+
+Remotes.DexUpdated.OnClientEvent:Connect(renderDex)
 
 Remotes.Notify.OnClientEvent:Connect(function(text: string)
 	Ui.toast(refs, text, Color3.fromRGB(90, 150, 230))
@@ -4597,11 +5532,12 @@ refreshAreas()
 Sounds.preload()
 Sounds.startMusic()
 SoundTester.init() -- Studio のときだけ「音テスト」ボタンを出す
-Ui.toast(refs, "光る点をねらって、長押しで引いて、黄色いところで離そう！")
+Tutorial.start(refs.hint, refs.tabs.upgrade)
+renderDex({})
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">PullPose</string>
           <string name="Source"><![CDATA[--!strict
@@ -4848,7 +5784,7 @@ return PullPose
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">SoundTester</string>
           <string name="Source"><![CDATA[--!strict
@@ -4956,7 +5892,7 @@ return SoundTester
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">Sounds</string>
           <string name="Source"><![CDATA[--!strict
@@ -5197,7 +6133,138 @@ return Sounds
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="42">
+        <Properties>
+          <string name="Name">Tutorial</string>
+          <string name="Source"><![CDATA[--!strict
+-- はじめての人を、最初の1分で迷わせないための案内（自分の画面だけ）。
+--   1. まだ1体も壊していない：いちばん近い相手の上に、はずむ矢印「ここをねらえ！」
+--   2. 1〜2体壊した：「なかまが出たよ！どんどん壊そう」
+--   3. ゴムを強くできるコインがたまった：「強化」タブを光らせて案内
+-- ゴムを1回強くしたら、案内はおしまい。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Rules = require(Shared:WaitForChild("Rules"))
+
+local Tutorial = {}
+
+local player = Players.LocalPlayer
+
+--[[
+	いちばん近い、ふつうの相手の体を探す。
+	@return 体のパーツ（見つからなければ nil）
+]]
+local function nearestTarget(): BasePart?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local folder = workspace:FindFirstChild("Targets")
+	if not root or not folder then
+		return nil
+	end
+	local best: BasePart? = nil
+	local bestDistance = 120
+	for _, model in folder:GetChildren() do
+		local body = model:FindFirstChild("Body")
+		if body and body:IsA("BasePart") and model:GetAttribute("Boss") ~= true then
+			local distance = (body.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best = body
+				bestDistance = distance
+			end
+		end
+	end
+	return best
+end
+
+--[[
+	案内を始める。最初に1回だけ呼ぶ。
+	@param hint 画面上の案内の文字
+	@param upgradeTab 「強化」タブ（光らせて案内する）
+]]
+function Tutorial.start(hint: TextLabel, upgradeTab: GuiObject)
+	-- はずむ矢印（相手の上に出す）
+	local arrow = Instance.new("BillboardGui")
+	arrow.Name = "TutorialArrow"
+	arrow.Size = UDim2.fromOffset(200, 80)
+	arrow.AlwaysOnTop = true
+	arrow.Enabled = false
+	arrow.Parent = player:WaitForChild("PlayerGui")
+	local arrowText = Instance.new("TextLabel")
+	arrowText.Size = UDim2.fromScale(1, 1)
+	arrowText.BackgroundTransparency = 1
+	arrowText.Font = Enum.Font.FredokaOne
+	arrowText.TextScaled = true
+	arrowText.TextColor3 = Color3.fromRGB(255, 220, 60)
+	arrowText.TextStrokeTransparency = 0
+	arrowText.Text = "ここをねらえ！\n▼"
+	arrowText.Parent = arrow
+
+	-- 強化タブを光らせる枠
+	local glow = Instance.new("UIStroke")
+	glow.Thickness = 4
+	glow.Color = Color3.fromRGB(255, 230, 80)
+	glow.Enabled = false
+	glow.Parent = upgradeTab
+
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function()
+		if player:GetAttribute("Breaks") == nil then
+			return -- まだ読み込み中
+		end
+		local breaks = player:GetAttribute("Breaks") or 0
+		local rubber = player:GetAttribute("Rubber") or 0
+		local coins = player:GetAttribute("Coins") or 0
+		local bounce = math.sin(os.clock() * 6)
+
+		if rubber >= 1 and breaks >= Config.TutorialBreaks then
+			-- 案内はおしまい
+			hint.Visible = false
+			arrow.Enabled = false
+			glow.Enabled = false
+			if connection then
+				connection:Disconnect()
+			end
+			arrow:Destroy()
+			glow:Destroy()
+			return
+		end
+
+		if breaks == 0 then
+			local target = nearestTarget()
+			arrow.Adornee = target
+			arrow.Enabled = target ~= nil
+			arrow.StudsOffset = Vector3.new(0, 4 + bounce * 0.5, 0)
+			hint.Text = "光る点をねらって、長押しで引いて、黄色いところで離そう！"
+			hint.Visible = true
+			glow.Enabled = false
+		elseif rubber == 0 and coins >= Rules.rubberCost(0) then
+			arrow.Enabled = false
+			hint.Text = "コインがたまった！ 左の「強化」でゴムを強くしよう"
+			hint.Visible = true
+			glow.Enabled = true
+			glow.Transparency = 0.3 + 0.3 * bounce
+		elseif breaks < Config.TutorialBreaks then
+			arrow.Enabled = false
+			hint.Text = "なかまが出たよ！ どんどん壊そう"
+			hint.Visible = true
+			glow.Enabled = false
+		else
+			arrow.Enabled = false
+			hint.Visible = false
+			glow.Enabled = false
+		end
+	end)
+end
+
+return Tutorial
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">Ui</string>
           <string name="Source"><![CDATA[--!strict
@@ -5298,6 +6365,7 @@ local function shopRow(parent: Frame, y: number): (TextLabel, TextButton)
 end
 
 export type AreaRow = { info: TextLabel, go: TextButton }
+export type MissionRow = { label: TextLabel, fill: Frame, state: TextLabel }
 
 export type Refs = {
 	gui: ScreenGui,
@@ -5325,6 +6393,14 @@ export type Refs = {
 	areaRows: { AreaRow },
 	nakamaTitle: TextLabel,
 	nakamaList: ScrollingFrame,
+	baseButton: TextButton,
+	streakLabel: TextLabel,
+	missionRows: { MissionRow },
+	codeBox: TextBox,
+	codeButton: TextButton,
+	dexTitle: TextLabel,
+	dexCells: { [string]: TextLabel },
+	hint: TextLabel,
 	toastHolder: Frame,
 }
 
@@ -5421,6 +6497,8 @@ function Ui.build(): Refs
 	-- 左下：タブ（上から ♪・強化・弾・エリア・なかま）
 	local tabs: { [string]: TextButton } = {}
 	local tabDefs = {
+		{ key = "daily", text = "ごほうび", color = Color3.fromRGB(240, 170, 40) },
+		{ key = "dex", text = "図鑑", color = Color3.fromRGB(40, 170, 170) },
 		{ key = "nakama", text = "なかま", color = Color3.fromRGB(80, 190, 110) },
 		{ key = "area", text = "エリア", color = Color3.fromRGB(90, 150, 230) },
 		{ key = "ammo", text = "弾", color = Color3.fromRGB(170, 110, 230) },
@@ -5469,9 +6547,10 @@ function Ui.build(): Refs
 
 	local nakamaPanel = makePanel("nakama", "秘密基地のなかま")
 	local nakamaTitle = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 24), TextColor3 = Color3.fromRGB(70, 160, 80), Text = "", Parent = nakamaPanel })
+	local baseButton = button({ Position = UDim2.fromOffset(12, 70), Size = UDim2.new(1, -24, 0, 40), Text = "秘密基地へ行く", BackgroundColor3 = Color3.fromRGB(80, 190, 110), Parent = nakamaPanel })
 	local nakamaList = Instance.new("ScrollingFrame")
-	nakamaList.Position = UDim2.fromOffset(8, 72)
-	nakamaList.Size = UDim2.new(1, -16, 1, -80)
+	nakamaList.Position = UDim2.fromOffset(8, 118)
+	nakamaList.Size = UDim2.new(1, -16, 1, -126)
 	nakamaList.BackgroundTransparency = 1
 	nakamaList.BorderSizePixel = 0
 	nakamaList.ScrollBarThickness = 6
@@ -5482,6 +6561,74 @@ function Ui.build(): Refs
 	listLayout.Padding = UDim.new(0, 6)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = nakamaList
+
+	-- ごほうび：連続ログイン、今日のミッション、コード入力
+	local dailyPanel = makePanel("daily", "ごほうび")
+	local streakLabel = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 26), Text = "連続ログイン 1日目", TextColor3 = Color3.fromRGB(220, 140, 20), Parent = dailyPanel })
+	label({ Position = UDim2.fromOffset(12, 74), Size = UDim2.new(1, -24, 0, 22), Text = "今日のミッション", Parent = dailyPanel })
+	local missionRows: { MissionRow } = {}
+	for i = 1, Config.MissionCount do
+		local row = panel({ Position = UDim2.fromOffset(10, 100 + (i - 1) * 70), Size = UDim2.new(1, -20, 0, 62), BackgroundColor3 = WHITE, Parent = dailyPanel })
+		local text = label({ Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -90, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = row })
+		local state = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(76, 26), TextXAlignment = Enum.TextXAlignment.Right, Text = "", Parent = row })
+		local bar = Instance.new("Frame")
+		bar.Position = UDim2.fromOffset(10, 38)
+		bar.Size = UDim2.new(1, -20, 0, 14)
+		bar.BackgroundColor3 = Color3.fromRGB(225, 225, 230)
+		bar.BorderSizePixel = 0
+		bar.Parent = row
+		round(bar, 7)
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(240, 170, 40)
+		fill.BorderSizePixel = 0
+		fill.Parent = bar
+		round(fill, 7)
+		missionRows[i] = { label = text, fill = fill, state = state }
+	end
+	label({ Position = UDim2.fromOffset(12, 318), Size = UDim2.new(1, -24, 0, 22), Text = "コードを入れる", Parent = dailyPanel })
+	local codeBox = Instance.new("TextBox")
+	codeBox.Position = UDim2.fromOffset(12, 346)
+	codeBox.Size = UDim2.new(1, -120, 0, 44)
+	codeBox.BackgroundColor3 = WHITE
+	codeBox.Font = FONT
+	codeBox.TextScaled = true
+	codeBox.TextColor3 = INK
+	codeBox.PlaceholderText = "ここに入力"
+	codeBox.Text = ""
+	codeBox.ClearTextOnFocus = false
+	codeBox.Parent = dailyPanel
+	round(codeBox, 10)
+	local codeButton = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 346), Size = UDim2.fromOffset(96, 44), Text = "決定", BackgroundColor3 = Color3.fromRGB(240, 170, 40), Parent = dailyPanel })
+
+	-- 図鑑：エリアごとに4種類（ふつう・レア・エピック・伝説）と、祭りの限定なかま
+	local dexPanel = makePanel("dex", "なかま図鑑")
+	local dexTitle = label({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 24), Text = "", TextColor3 = Color3.fromRGB(40, 150, 150), Parent = dexPanel })
+	local dexScroll = Instance.new("ScrollingFrame")
+	dexScroll.Position = UDim2.fromOffset(8, 72)
+	dexScroll.Size = UDim2.new(1, -16, 1, -80)
+	dexScroll.BackgroundTransparency = 1
+	dexScroll.BorderSizePixel = 0
+	dexScroll.ScrollBarThickness = 6
+	dexScroll.CanvasSize = UDim2.fromOffset(0, (#Config.Areas + 1) * 62)
+	dexScroll.Parent = dexPanel
+	local dexCells: { [string]: TextLabel } = {}
+	local function dexRow(rowIndex: number, title: string, keyPrefix: string)
+		local y = (rowIndex - 1) * 62
+		label({ Position = UDim2.fromOffset(4, y), Size = UDim2.new(1, -16, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(110, 110, 130), Text = title, Parent = dexScroll })
+		for rarity, info in Config.Rarities do
+			local cell = label({ Position = UDim2.new((rarity - 1) / #Config.Rarities, 2, 0, y + 20), Size = UDim2.new(1 / #Config.Rarities, -8, 0, 36), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(235, 235, 240), TextColor3 = info.color, TextStrokeTransparency = 0.7, Text = "？？？", Parent = dexScroll })
+			round(cell, 8)
+			dexCells[keyPrefix .. rarity] = cell
+		end
+	end
+	for i, area in Config.Areas do
+		dexRow(i, string.format("%d. %s", i, area.name), i .. ":")
+	end
+	dexRow(#Config.Areas + 1, Config.Event.name .. "（限定）", "e:")
+
+	-- 画面の上のほうの「次にやること」の案内（はじめての人向け）
+	local hint = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 86), Size = UDim2.fromOffset(560, 34), Text = "", TextColor3 = WHITE, TextStrokeTransparency = 0.1, Visible = false, Parent = gui })
 
 	-- お知らせ（下から順に積む）
 	local toastHolder = Instance.new("Frame")
@@ -5526,6 +6673,14 @@ function Ui.build(): Refs
 		areaRows = areaRows,
 		nakamaTitle = nakamaTitle,
 		nakamaList = nakamaList,
+		baseButton = baseButton,
+		streakLabel = streakLabel,
+		missionRows = missionRows,
+		codeBox = codeBox,
+		codeButton = codeButton,
+		dexTitle = dexTitle,
+		dexCells = dexCells,
+		hint = hint,
 		toastHolder = toastHolder,
 	}
 end

@@ -6,6 +6,7 @@
 local Lighting = game:GetService("Lighting")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Rules = require(game:GetService("ReplicatedStorage").Shared.Rules)
 local Scenery = require(script.Parent.Scenery)
 
 local World = {}
@@ -194,8 +195,11 @@ local function buildArea(index: number, parent: Instance)
 			Parent = folder,
 		})
 	end
-	-- 家並み・電柱・旗・大きな目印などの飾り
+	-- 家並み・電柱・旗・大きな目印などの飾り（祭りの期間は雪とツリーも）
 	Scenery.decorateArea(index, origin, folder)
+	if Rules.eventActive(os.time()) then
+		Scenery.winter(origin, folder)
+	end
 
 	-- エリア1だけ、空き地らしく土管を3本積む
 	if index == 1 then

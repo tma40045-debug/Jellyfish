@@ -1,7 +1,7 @@
 --!strict
 -- 秘密基地の強いなかま（上位 Config.FollowNakama 匹）を、プレイヤーの横について歩かせる。
 -- 見た目はパーツを組み合わせて作る（モデルを用意しなくても動く）。
--- 本物の3Dモデルに差し替えたいときは、makePetModel の中身を「モデルを複製する」処理に変えればよい。
+-- 本物の3Dモデルに差し替えたいときは、Followers.makeModel の中身を「モデルを複製する」処理に変えればよい。
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -81,7 +81,7 @@ end
 	@param pet アワっこ
 	@return 体のパーツ（目などはこの子として付く）
 ]]
-local function makePetModel(pet: Rules.Nakama): BasePart
+function Followers.makeModel(pet: Rules.Nakama): BasePart
 	local size = 1.2 + pet.rarity * 0.25
 	local body = Instance.new("Part")
 	body.Name = "Pet"
@@ -220,7 +220,7 @@ local function refresh(player: Player, force: boolean?)
 			break
 		end
 		local offset = OFFSETS[i] or Vector3.new(-4.5 - i, 1, -i)
-		local body = makePetModel(pet)
+		local body = Followers.makeModel(pet)
 		body.CFrame = root.CFrame * CFrame.new(offset)
 		body.Parent = folder
 		follow(body, root, offset)

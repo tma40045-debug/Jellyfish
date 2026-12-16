@@ -8,16 +8,45 @@
       },
       "Remotes": {
         "$className": "Folder",
-        "PullStart": { "$className": "RemoteEvent" },
-        "Shoot": { "$className": "RemoteEvent" },
-        "ShotFired": { "$className": "RemoteEvent" },
-        "ShotResult": { "$className": "RemoteEvent" },
-        "TargetBroken": { "$className": "RemoteEvent" },
-        "Reward": { "$className": "RemoteEvent" },
-        "NakamaUpdated": { "$className": "RemoteEvent" },
-        "Notify": { "$className": "RemoteEvent" },
-        "Buy": { "$className": "RemoteFunction" },
-        "Teleport": { "$className": "RemoteFunction" }
+        "PullStart": {
+          "$className": "RemoteEvent"
+        },
+        "Shoot": {
+          "$className": "RemoteEvent"
+        },
+        "ShotFired": {
+          "$className": "RemoteEvent"
+        },
+        "ShotResult": {
+          "$className": "RemoteEvent"
+        },
+        "TargetBroken": {
+          "$className": "RemoteEvent"
+        },
+        "Reward": {
+          "$className": "RemoteEvent"
+        },
+        "NakamaUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "Notify": {
+          "$className": "RemoteEvent"
+        },
+        "Buy": {
+          "$className": "RemoteFunction"
+        },
+        "Teleport": {
+          "$className": "RemoteFunction"
+        },
+        "DailyUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "DexUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "RedeemCode": {
+          "$className": "RemoteFunction"
+        }
       }
     },
     "ServerScriptService": {

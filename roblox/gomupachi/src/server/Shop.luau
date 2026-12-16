@@ -9,6 +9,7 @@ local Rules = require(ReplicatedStorage.Shared.Rules)
 local PlayerData = require(script.Parent.PlayerData)
 local Slingshot = require(script.Parent.Slingshot)
 local World = require(script.Parent.World)
+local Base = require(script.Parent.Base)
 local Remotes = ReplicatedStorage.Remotes
 
 local Shop = {}
@@ -48,16 +49,28 @@ local function buy(player: Player, kind: any): (boolean, string)
 end
 
 --[[
-	エリアへ移動する（開いているエリアだけ）。
+	エリアへ移動する（開いているエリアだけ）。0 なら自分の秘密基地へ。
 	@param player プレイヤー
-	@param areaIndex 行きたいエリア
+	@param areaIndex 行きたいエリア（0 = 秘密基地）
 	@return 成功したか、メッセージ
 ]]
 local function teleport(player: Player, areaIndex: any): (boolean, string)
 	local data = PlayerData.get(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not data or not root or type(areaIndex) ~= "number" or not Config.Areas[areaIndex] then
+	if not data or not root or type(areaIndex) ~= "number" then
+		return false, "移動できません"
+	end
+	if areaIndex == 0 then
+		-- 0 は自分の秘密基地
+		local stand = Base.standCFrame(player)
+		if not stand then
+			return false, "秘密基地の土地がいっぱいです"
+		end
+		(character :: Model):PivotTo(stand)
+		return true, "秘密基地"
+	end
+	if not Config.Areas[areaIndex] then
 		return false, "移動できません"
 	end
 	if areaIndex > data.unlocked then
