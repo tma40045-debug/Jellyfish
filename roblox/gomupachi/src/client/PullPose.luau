@@ -3,10 +3,13 @@
 --   ・両腕を前に出して構え、引くほど右腕を後ろへ引き、ひじを曲げる
 --   ・玉の入った受け皿が、ゴムといっしょに後ろへ伸びる
 --   ・カメラが少しだけ寄って、ねらう感じを出す
--- 腕の角度は関節（Motor6D）の C0 を少し回して作る。アニメーションの素材を用意しなくても動く。
+-- 腕の角度は、毎フレーム「アニメーションが動いた直後」に関節の Transform を上書きして作る。
+-- こうすると歩くアニメーションに負けず、アニメーションの素材を用意しなくても動く。
+-- 関節は古い仕組み（Motor6D）と新しい仕組み（AnimationConstraint）のどちらでも動く。
 -- 角度の向きが合わないときは、下の POSE の数字だけを直せばよい。
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local PullPose = {}
@@ -25,41 +28,29 @@ local POSE = {
 local PULL_DISTANCE = 2.6 -- 受け皿が後ろへ伸びる最大の長さ（スタッド）
 local ZOOM_FOV = 58 -- いっぱいまで引いたときの視野（ふだんは 70）
 
-type Joint = { motor: Motor6D, base: CFrame }
-
-local joints: { [string]: Joint } = {}
+local joints: { [string]: Instance } = {} -- 関節（Motor6D か AnimationConstraint。どちらも Transform を持つ）
 local pouch: Part? = nil
 local active = false
 local blend = 0 -- 構えの強さ（0 = ふだん、1 = 構えた）
+local currentRatio = 0
 
 --[[
-	関節を名前で探し、ふだんの C0 を覚えておく。
-	@param character キャラクター
-	@param partName 関節が入っている部位
-	@param jointName 関節の名前
-	@return 関節（見つからなければ nil）
-]]
-local function findJoint(character: Model, partName: string, jointName: string): Joint?
-	local partObj = character:FindFirstChild(partName)
-	local motor = partObj and partObj:FindFirstChild(jointName)
-	if motor and motor:IsA("Motor6D") then
-		return { motor = motor, base = motor.C0 }
-	end
-	return nil
-end
-
---[[
-	キャラクターが出るたびに、関節を探し直す（R15 のキャラクターだけ構えを付ける）。
+	キャラクターが出るたびに、腕の関節を名前で探し直す（R15 のキャラクターだけ構えを付ける）。
 	@param character キャラクター
 ]]
 local function bind(character: Model)
 	joints = {}
 	character:WaitForChild("RightUpperArm", 5)
-	for key, spec in { leftShoulder = { "LeftUpperArm", "LeftShoulder" }, rightShoulder = { "RightUpperArm", "RightShoulder" }, rightElbow = { "RightLowerArm", "RightElbow" } } do
-		local joint = findJoint(character, spec[1], spec[2])
-		if joint then
-			joints[key] = joint
+	for key, name in { leftShoulder = "LeftShoulder", rightShoulder = "RightShoulder", rightElbow = "RightElbow" } do
+		for _, item in character:GetDescendants() do
+			if item.Name == name and (item:IsA("Motor6D") or item:IsA("AnimationConstraint")) then
+				joints[key] = item
+				break
+			end
 		end
+	end
+	if not joints.leftShoulder or not joints.rightShoulder then
+		warn("[PullPose] 腕の関節が見つからないので、構えの動きは出ません（R6 のキャラクターかもしれません）")
 	end
 end
 
@@ -84,18 +75,18 @@ end
 ]]
 local function applyPose(ratio: number)
 	local r = math.clamp(ratio, 0, 1)
-	local left = joints.leftShoulder
+	local left: any = joints.leftShoulder
 	if left then
-		left.motor.C0 = left.base * CFrame.Angles(math.rad(POSE.leftRaise * blend), 0, 0)
+		left.Transform = CFrame.Angles(math.rad(POSE.leftRaise * blend), 0, 0)
 	end
-	local right = joints.rightShoulder
+	local right: any = joints.rightShoulder
 	if right then
 		local raise = (POSE.rightRaise + POSE.rightPullBack * r) * blend
-		right.motor.C0 = right.base * CFrame.Angles(math.rad(raise), math.rad(POSE.rightInward * blend), 0)
+		right.Transform = CFrame.Angles(math.rad(raise), math.rad(POSE.rightInward * blend), 0)
 	end
-	local elbow = joints.rightElbow
+	local elbow: any = joints.rightElbow
 	if elbow then
-		elbow.motor.C0 = elbow.base * CFrame.Angles(math.rad(POSE.elbowBend * r * blend), 0, 0)
+		elbow.Transform = CFrame.Angles(math.rad(POSE.elbowBend * r * blend), 0, 0)
 	end
 end
 
@@ -176,7 +167,7 @@ function PullPose.update(ratio: number, dt: number)
 		return
 	end
 	blend = math.min(blend + dt * 6, 1) -- 0.17秒ほどで構えきる
-	applyPose(ratio)
+	currentRatio = ratio
 	local left, right = tips()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if pouch and left and right and root then
@@ -216,11 +207,11 @@ function PullPose.finish()
 		end
 		removePouch()
 	end
-	-- 腕を0.25秒かけてふだんの姿勢へ戻す
+	-- 腕を0.25秒かけてふだんの姿勢へ戻す（戻しきったら、歩くアニメーションに任せる）
+	currentRatio = 0
 	task.spawn(function()
 		while blend > 0 and not active do
 			blend = math.max(blend - 1 / 15, 0)
-			applyPose(0)
 			task.wait()
 		end
 	end)
@@ -230,6 +221,12 @@ end
 	キャラクターの出現を見張る。最初に1回だけ呼ぶ。
 ]]
 function PullPose.init()
+	-- アニメーションが関節を動かした直後（物理の計算の前）に、構えの角度で上書きする
+	RunService.Stepped:Connect(function()
+		if blend > 0 then
+			applyPose(currentRatio)
+		end
+	end)
 	player.CharacterAdded:Connect(function(character)
 		active = false
 		blend = 0
