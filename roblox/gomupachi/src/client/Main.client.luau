@@ -19,7 +19,7 @@ local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local SoundTester = require(script.Parent:WaitForChild("SoundTester"))
 local PullPose = require(script.Parent:WaitForChild("PullPose"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
-local CostumePicker = require(script.Parent:WaitForChild("CostumePicker"))
+local GoodsPanel = require(script.Parent:WaitForChild("GoodsPanel"))
 
 local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {
@@ -36,7 +36,8 @@ local Remotes = {
 	DailyUpdated = RemotesFolder:WaitForChild("DailyUpdated") :: RemoteEvent,
 	DexUpdated = RemotesFolder:WaitForChild("DexUpdated") :: RemoteEvent,
 	RedeemCode = RemotesFolder:WaitForChild("RedeemCode") :: RemoteFunction,
-	SetCostume = RemotesFolder:WaitForChild("SetCostume") :: RemoteFunction,
+	SetWear = RemotesFolder:WaitForChild("SetWear") :: RemoteFunction,
+	GoodsUpdated = RemotesFolder:WaitForChild("GoodsUpdated") :: RemoteEvent,
 }
 
 local player = Players.LocalPlayer
@@ -744,15 +745,15 @@ Sounds.preload()
 Sounds.startMusic()
 SoundTester.init() -- Studio のときだけ「音テスト」ボタンを出す
 Tutorial.start(refs.hint, refs.tabs.upgrade)
--- 着がえ：選んだらサーバーに着せてもらう
-CostumePicker.init(function(key: string)
-	local ok, message = Remotes.SetCostume:InvokeServer(key)
+-- 昭和グッズ：押したら付け外しをサーバーに頼む
+local renderGoods = GoodsPanel.init(function(key: string)
+	local ok, message = Remotes.SetWear:InvokeServer(key)
 	if ok then
 		Sounds.play("buy")
-		Effects.confetti(30)
 		Ui.toast(refs, message, Color3.fromRGB(235, 80, 80))
 	else
 		Ui.toast(refs, message)
 	end
 end)
+Remotes.GoodsUpdated.OnClientEvent:Connect(renderGoods)
 renderDex({})

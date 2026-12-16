@@ -385,14 +385,32 @@ test("normalize：新しい項目も読み直せる", function()
 	eq(d.nakama[1].event, true)
 end)
 
-test("着がえ：選べるのはゴム太・パチ子・自分のアバターだけ", function()
-	eq(Rules.validCostume("boy"), true)
-	eq(Rules.validCostume("girl"), true)
-	eq(Rules.validCostume("own"), true)
-	eq(Rules.validCostume("ninja"), false)
-	eq(Rules.newData().costume, "")
-	eq(Rules.normalize({ costume = "girl" }).costume, "girl")
-	eq(Rules.normalize({ costume = "ninja" }).costume, "")
+test("昭和グッズ：条件を満たすと付けられ、同じ場所は入れかわる", function()
+	local d = Rules.newData()
+	local ok = Rules.toggleWear(d, "cap")
+	eq(ok, false)
+	for area = 1, 3 do
+		Rules.discover(d, { area = area, rarity = 1, shiny = false })
+	end
+	eq(Rules.toggleWear(d, "cap"), true)
+	eq(d.wear.head, "cap")
+	eq(Rules.toggleWear(d, "cap"), true) -- もう一度で外す
+	eq(d.wear.head, "")
+	eq(Rules.toggleWear(d, "goldcape"), false)
+	d.passes.gold = true
+	eq(Rules.toggleWear(d, "goldcape"), true)
+	eq(d.wear.back, "goldcape")
+	Rules.beatBoss(d, 1)
+	eq(Rules.toggleWear(d, "cape"), true)
+	eq(d.wear.back, "cape") -- 金のマントと入れかわる
+	eq(Rules.toggleWear(d, "nope"), false)
+end)
+
+test("normalize：付けているグッズは、場所が合うものだけ残る", function()
+	local d = Rules.normalize({ wear = { head = "cap", face = "cape", back = "ninja" } })
+	eq(d.wear.head, "cap")
+	eq(d.wear.face, "")
+	eq(d.wear.back, "")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, failed))

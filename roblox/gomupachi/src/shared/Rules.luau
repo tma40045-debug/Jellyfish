@@ -31,7 +31,7 @@ export type Data = {
 	missionProgress: { number },
 	missionDone: { boolean },
 	codes: { [string]: boolean }, -- 使ったコード
-	costume: string, -- 着がえ（Config.Costumes の key か "own"。"" はまだ選んでいない）
+	wear: { [string]: string }, -- 付けている昭和グッズ（付ける場所 → グッズの key。"" は何も付けていない）
 }
 
 -- 乱数を返す関数（0以上1未満）。テストでは決まった値を返す関数に差し替える
@@ -72,7 +72,7 @@ function Rules.newData(): Data
 		missionProgress = {},
 		missionDone = {},
 		codes = {},
-		costume = "",
+		wear = { head = "", face = "", back = "" },
 	}
 end
 
@@ -132,8 +132,14 @@ function Rules.normalize(saved: any): Data
 			end
 		end
 	end
-	if type(saved.costume) == "string" and Rules.validCostume(saved.costume) then
-		data.costume = saved.costume
+	if type(saved.wear) == "table" then
+		for _, slot in Config.GoodsSlots do
+			local key = saved.wear[slot]
+			local goods = type(key) == "string" and Config.findGoods(key)
+			if goods and goods.slot == slot then
+				data.wear[slot] = key
+			end
+		end
 	end
 	data.loginDay = math.floor(num(saved.loginDay, 0, 0, 1e7))
 	data.streak = math.floor(num(saved.streak, 0, 0, 1e6))
@@ -594,16 +600,52 @@ function Rules.offlineBonus(data: Data, now: number): (number, number)
 end
 
 ---------------------------------------------------------------------------
--- 着がえ
+-- 昭和グッズ
 ---------------------------------------------------------------------------
 
 --[[
-	選べる着がえか（「自分のアバター」も選べる）。
-	@param key 着がえの key
-	@return 選べるなら true
+	そのグッズを手に入れているか（条件を満たしているか）。
+	@param data プレイヤーデータ
+	@param goods グッズの設定
+	@return 手に入れていれば true
 ]]
-function Rules.validCostume(key: string): boolean
-	return key == Config.OwnCostume or Config.findCostume(key) ~= nil
+function Rules.goodsUnlocked(data: Data, goods: Config.Goods): boolean
+	if goods.need == "dex" then
+		return (Rules.dexProgress(data)) >= goods.count
+	elseif goods.need == "breaks" then
+		return data.breaks >= goods.count
+	elseif goods.need == "boss" then
+		local beaten = 0
+		for _ in data.bossBeaten do
+			beaten += 1
+		end
+		return beaten >= goods.count
+	elseif goods.need == "pass" then
+		return goods.pass ~= nil and data.passes[goods.pass] == true
+	end
+	return false
+end
+
+--[[
+	グッズを付ける。もう付けていれば外す（同じ場所に付けていた物とは入れかわる）。
+	@param data プレイヤーデータ
+	@param key グッズの key
+	@return 成功したか、メッセージ
+]]
+function Rules.toggleWear(data: Data, key: string): (boolean, string)
+	local goods = Config.findGoods(key)
+	if not goods then
+		return false, "そのグッズはありません"
+	end
+	if data.wear[goods.slot] == key then
+		data.wear[goods.slot] = ""
+		return true, goods.name .. "を外した"
+	end
+	if not Rules.goodsUnlocked(data, goods) then
+		return false, "まだ手に入れていません（" .. goods.text .. "）"
+	end
+	data.wear[goods.slot] = key
+	return true, goods.name .. "を付けた！"
 end
 
 ---------------------------------------------------------------------------

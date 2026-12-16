@@ -295,51 +295,38 @@ Config.ShinyChance = 0.05 -- ジャスト「かつ」弱点でとどめを刺し
 Config.ShinyMultiplier = 3
 
 ---------------------------------------------------------------------------
--- 着がえ（昭和はじめの子どもになって遊ぶ）
+-- 昭和グッズ（自分のアバターの上に付ける飾り。遊ぶと手に入る）
 ---------------------------------------------------------------------------
 
-export type Costume = {
+export type Goods = {
 	key: string,
 	name: string,
-	desc: string,
-	shirt: Color3, -- 胴（シャツ・ブラウス）
-	shorts: Color3, -- 腰と太もも（半ズボン・スカート）
-	shins: Color3?, -- すね（nil なら肌の色＝素足）
-	feet: Color3, -- 足（下駄・くつ）
-	arms: Color3?, -- 腕（nil なら肌の色＝そで無し）
+	slot: string, -- 付ける場所（"head" 頭 / "face" 顔 / "back" 背中）。場所ごとに1つだけ付けられる
+	need: string, -- 手に入れる条件の種類（"dex" 図鑑の数 / "breaks" 壊した数 / "boss" 倒したボスの数 / "pass" ゲームパス）
+	count: number, -- 条件の数（pass のときは使わない）
+	pass: string?, -- need = "pass" のときのパスの key
+	text: string, -- 条件の説明
 }
 
-Config.Costumes = {
-	{
-		key = "boy",
-		name = "ゴム太",
-		desc = "学生帽に絆創膏、風呂敷マントのガキ大将",
-		shirt = Color3.fromRGB(245, 245, 240),
-		shorts = Color3.fromRGB(40, 50, 90),
-		feet = Color3.fromRGB(150, 105, 65),
-	},
-	{
-		key = "girl",
-		name = "パチ子",
-		desc = "赤いリボンのおかっぱと、吊りスカートのしっかり者",
-		shirt = Color3.fromRGB(250, 250, 250),
-		shorts = Color3.fromRGB(200, 45, 55),
-		shins = Color3.fromRGB(250, 250, 250),
-		feet = Color3.fromRGB(170, 40, 45),
-		arms = Color3.fromRGB(250, 250, 250),
-	},
+Config.Goods = {
+	{ key = "cap", name = "学生帽", slot = "head", need = "dex", count = 3, text = "なかまを3種類見つける" },
+	{ key = "bandage", name = "ばんそうこう", slot = "face", need = "breaks", count = 100, text = "相手を100体壊す" },
+	{ key = "cape", name = "風呂敷マント", slot = "back", need = "boss", count = 1, text = "ボスを1体倒す" },
+	{ key = "ribbon", name = "赤いリボン", slot = "head", need = "dex", count = 8, text = "なかまを8種類見つける" },
+	{ key = "bob", name = "おかっぱ頭", slot = "head", need = "dex", count = 15, text = "なかまを15種類見つける" },
+	{ key = "goldcape", name = "金の風呂敷マント", slot = "back", need = "pass", count = 0, pass = "gold", text = "ゲームパス「金のスリングショット」" },
 }
-Config.OwnCostume = "own" -- 自分のアバターのまま遊ぶ
+Config.GoodsSlots = { "head", "face", "back" }
 
 --[[
-	key から着がえの設定を探す。
-	@param key 着がえの key
+	key から昭和グッズの設定を探す。
+	@param key グッズの key
 	@return 設定。無ければ nil
 ]]
-function Config.findCostume(key: string): Costume?
-	for _, costume in Config.Costumes do
-		if costume.key == key then
-			return costume
+function Config.findGoods(key: string): Goods?
+	for _, goods in Config.Goods do
+		if goods.key == key then
+			return goods
 		end
 	end
 	return nil
@@ -415,7 +402,7 @@ Config.Codes = {
 Config.GamePasses = {
 	{ key = "coins2x", id = 0, name = "コイン2倍", price = 99, desc = "壊したときと、なかまが稼ぐコインがずっと2倍" },
 	{ key = "base4", id = 0, name = "秘密基地の拡張", price = 99, desc = "一緒に稼げるなかまが +4" },
-	{ key = "gold", id = 0, name = "金のスリングショット", price = 79, desc = "見た目が金色になって、弾の跡が光る" },
+	{ key = "gold", id = 0, name = "金のスリングショット", price = 79, desc = "金色のスリングショットと、金の風呂敷マント。弾の跡も光る" },
 }
 
 Config.Products = {

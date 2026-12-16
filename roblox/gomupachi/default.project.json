@@ -47,8 +47,11 @@
         "RedeemCode": {
           "$className": "RemoteFunction"
         },
-        "SetCostume": {
+        "SetWear": {
           "$className": "RemoteFunction"
+        },
+        "GoodsUpdated": {
+          "$className": "RemoteEvent"
         }
       }
     },
